@@ -15,7 +15,7 @@ The line under the channel name shows the viewers, how long the stream lasts, an
 
 ## Themes
 
-The settings have one theme for dark mode and one for light mode, with twelve built in: Twitch, Kick, Chatterino, Catppuccin, Gruvbox, Solarized, GitHub, Discord, YouTube, Contrast, Espresso and Terminal. The list shows the main colors of each theme and a preview of the one under the pointer. "Create or edit a theme" lets you start from basic colors, a copy or an imported theme, and opens an editor with a preview of every kind of message. A theme has a dark and a light version, or only one of them. Three colors are enough for each; the other colors, the font and the row layout can be changed too. Themes can be shared as text, and so can all settings, with or without your themes and watch times. kick.com has no light theme, so the light Kick theme is this plugin's own.
+The settings have one theme for dark mode and one for light mode, with twelve built in: Twitch, Kick, Chatterino, Catppuccin, Gruvbox, Solarized, GitHub, Discord, YouTube, Contrast, Espresso and Terminal. The list shows the main colors of each theme and, in a bubble beside it, a preview of the one under the pointer. "Create or edit a theme" lets you start from basic colors, a copy or an imported theme, and opens an editor with a preview of every kind of message. A theme has a dark and a light version, or only one of them. Three colors are enough for each; the other colors, the font and the row layout can be changed too. Themes can be shared as text, and so can all settings, with or without your themes and watch times. kick.com has no light theme, so the light Kick theme is this plugin's own.
 
 ## Twitch login
 

@@ -21,6 +21,8 @@ export class ThemePicker {
   readonly toggle = make("button", { type: "button", className: "pickerButton" });
   private readonly list = make("div", { className: "themeList" });
   private readonly preview: ThemePreview;
+  /** Points from the preview to its theme in the list. */
+  private readonly arrow = make("div", { className: "arrow" });
   /** Goes below the row with the button. */
   readonly popup: HTMLElement;
   private chosen: Theme;
@@ -30,7 +32,9 @@ export class ThemePicker {
     const { toggle, list } = this;
     this.chosen = this.marked = options.themes.find(({ id }) => id === options.chosen) ?? options.themes[0]!;
     this.preview = new ThemePreview(t);
-    this.popup = make("div", { className: "themePopup", hidden: true }, list, this.preview.element);
+    this.popup = make("div", { className: "themePopup", hidden: true }, list,
+      make("div", { className: "bubble" }, this.arrow, this.preview.element));
+    list.onscroll = () => this.point();
     list.setAttribute("role", "listbox");
     list.append(...options.themes.map((theme) => {
       const colors = colorsFor(theme, options.mode());
@@ -106,7 +110,17 @@ export class ThemePicker {
     this.item(this.marked).classList.remove("marked");
     this.marked = theme;
     this.item(theme).classList.add("marked");
+    this.point();
     this.preview.show(colorsFor(theme, this.options.mode()), theme.layout, this.options.settings());
+  }
+
+  private point(): void {
+    const { list, arrow } = this;
+    const item = this.item(this.marked);
+    const top = item.offsetTop + item.offsetHeight / 2 - list.scrollTop;
+    // The theme can be scrolled out of sight.
+    arrow.hidden = top < 0 || top > list.clientHeight;
+    arrow.style.top = `${top}px`;
   }
 
   private move(step: number): void {
