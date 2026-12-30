@@ -29,7 +29,8 @@ export interface ToMain {
   askStats: Record<string, never>;
   /** Adds times from another Mac. */
   importStats: { json: string };
-  resetStats: Record<string, never>;
+  /** An empty string means all channels. */
+  resetStats: { channel: string };
   saveAccount: { json: string };
   readAccount: Record<string, never>;
   /** Asks for `macosTheme`. */

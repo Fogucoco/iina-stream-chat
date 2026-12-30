@@ -167,8 +167,8 @@ function setUpSidebar(): void {
     sendStats();
     sendWatched();
   });
-  listen("resetStats", () => {
-    watchTime.reset();
+  listen("resetStats", ({ channel }) => {
+    watchTime.reset(channel);
     sendStats();
   });
   listen("settings", ({ json }) => {

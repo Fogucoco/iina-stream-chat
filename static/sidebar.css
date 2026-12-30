@@ -235,6 +235,9 @@ button:hover { border-color: var(--muted); }
 .flags { display: flex; flex-wrap: wrap; gap: 0 12px; flex-basis: 100%; }
 .wide { width: 100%; margin: 6px 0; }
 .danger { width: 100%; margin-top: 20px; }
+.about { flex: none; width: 18px; height: 18px; padding: 0; border-color: var(--muted); border-radius: 50%; background: none; color: var(--muted); font: italic 600 11px/1 ui-serif, serif; }
+.about:hover, .about[aria-expanded="true"] { border-color: var(--accent); color: var(--text); }
+.reset .check { flex: 1; }
 .reset .danger { margin: 6px 0; }
 .danger.armed, .danger.armed:hover { border-color: #c62828; background: #c62828; color: #fff; }
 .danger:disabled { opacity: 0.6; }

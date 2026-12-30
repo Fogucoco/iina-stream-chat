@@ -118,11 +118,11 @@ class App {
           post("askStats", {});
         },
         import: (stats) => post("importStats", { json: JSON.stringify(stats) }),
-        reset: () => post("resetStats", {}),
+        reset: () => post("resetStats", { channel: "" }),
       });
     this.statsPanel = new StatsPanel(byId("settings"), t, language, {
       close: () => this.showSettings(true),
-      reset: () => post("resetStats", {}),
+      reset: (channel) => post("resetStats", { channel }),
     });
     this.themePanel = new ThemePanel(byId("settings"), t, {
       settings: () => this.settings,

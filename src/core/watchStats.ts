@@ -39,6 +39,12 @@ export function addTime({ totals, days }: WatchStats, channel: string, seconds: 
   return { totals: add(totals), days: { ...days, [day]: add(days[day]) } };
 }
 
+export function removeChannel({ totals, days }: WatchStats, channel: string): WatchStats {
+  const without = ({ [channel]: _, ...rest }: Seconds): Seconds => rest;
+  const left = Object.entries(days).map(([day, seconds]) => [day, without(seconds)] as const);
+  return { totals: without(totals), days: Object.fromEntries(left.filter(([, seconds]) => Object.keys(seconds).length > 0)) };
+}
+
 function sumDays(days: WatchStats["days"]): Seconds {
   const sums: Seconds = {};
   for (const seconds of Object.values(days)) {

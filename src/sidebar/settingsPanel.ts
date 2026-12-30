@@ -319,6 +319,19 @@ export class SettingsPanel {
     return make("details", { className: "import" }, make("summary", { textContent: t("importSettings") }), field, status, themes, times, button);
   }
 
+  /** Adds an icon that shows an explanation: on a click below the row, and as a tooltip. */
+  private explained(text: string, row: HTMLElement): HTMLElement {
+    const hint = make("p", { className: "hint", textContent: text, hidden: true });
+    const icon = make("button", { type: "button", className: "about", textContent: "i", title: text });
+    icon.setAttribute("aria-label", this.t("about"));
+    icon.setAttribute("aria-expanded", "false");
+    icon.onclick = () => {
+      hint.hidden = !hint.hidden;
+      icon.setAttribute("aria-expanded", String(!hint.hidden));
+    };
+    return make("div", {}, make("div", { className: "field" }, row, icon), hint);
+  }
+
   private reset(): HTMLElement {
     const { t } = this;
     const chosen = new Set<ResetGroup | "stats">();
@@ -337,12 +350,12 @@ export class SettingsPanel {
     };
     const root = make("div", { className: "reset" });
     const groups = [...(Object.keys(RESET_GROUPS) as ResetGroup[]), "stats" as const];
-    root.append(...groups.map((group) => this.toggle(t(group), false, (on) => {
+    root.append(...groups.map((group) => this.explained(t(`${group}ResetHint`), this.toggle(t(group), false, (on) => {
       if (on) chosen.add(group);
       else chosen.delete(group);
       // A new button: a click that confirmed another choice must not count for this one.
       root.lastElementChild!.replaceWith(button());
-    })), button());
+    }))), button());
     return root;
   }
 }

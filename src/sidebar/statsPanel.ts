@@ -4,7 +4,8 @@ import { confirmButton, make, pageBar } from "./dom";
 
 interface StatsPanelOptions {
   close(): void;
-  reset(): void;
+  /** An empty string means all channels. */
+  reset(channel: string): void;
 }
 
 const PERIOD_TEXTS = { 7: "period7", 30: "period30", 364: "period364", 0: "periodAll" } as const;
@@ -99,7 +100,8 @@ export class StatsPanel {
       make("h2", { textContent: t("statsChannels") }),
       ...(shown.channels.length ? shown.channels.map((channel) => this.channel(channel, shown.channels[0]!.seconds))
         : [make("p", { className: "hint", textContent: t("statsNothing") })]),
-      confirmButton(t("statsReset"), t("resetConfirm"), () => this.options.reset()),
+      confirmButton(one ? t("statsResetOne", one.id.split("/")[1]!) : t("statsReset"), t("resetConfirm"),
+        () => this.options.reset(this.selected)),
     );
   }
 

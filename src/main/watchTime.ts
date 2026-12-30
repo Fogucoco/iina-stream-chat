@@ -1,4 +1,4 @@
-import { addTime, dayKey, type WatchStats } from "../core/watchStats";
+import { addTime, dayKey, removeChannel, type WatchStats } from "../core/watchStats";
 
 const TICK_MS = 10_000;
 /** The Mac slept, or IINA was suspended: a longer gap between two ticks is not watching. */
@@ -28,11 +28,11 @@ export class WatchTime {
     return this.options.read().totals[this.channel] ?? 0;
   }
 
-  /** Forgets everything, the current stream's time too. */
-  reset(): void {
-    this.last = Date.now();
-    this.session = 0;
-    this.options.write({ totals: {}, days: {} }, true);
+  /** Forgets the time of one channel, or of all for an empty string; the current stream's time too. */
+  reset(channel: string): void {
+    this.count(false);
+    if (!channel || channel === this.channel) this.session = 0;
+    this.options.write(channel ? removeChannel(this.options.read(), channel) : { totals: {}, days: {} }, true);
     this.options.onChange();
   }
 

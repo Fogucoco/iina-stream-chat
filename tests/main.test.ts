@@ -104,7 +104,7 @@ describe("main script", () => {
     pageListeners.importStats!({ json: JSON.stringify(stats) });
     pageListeners.importStats!({ json: JSON.stringify(stats) });
     expect(last()).toEqual(pack(stats));
-    pageListeners.resetStats!({});
+    pageListeners.resetStats!({ channel: "" });
     expect(last()).toEqual(pack({ totals: {}, days: {} }));
   });
 
