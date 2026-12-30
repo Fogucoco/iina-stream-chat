@@ -10,44 +10,31 @@ interface EmoteMenuOptions {
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-function emoteImage(name: string, srcset: ImageSet["srcset"]): HTMLImageElement {
+function emoteImage(name: string): HTMLImageElement {
   const img = document.createElement("img");
   img.decoding = "async";
   img.alt = name;
-  img.srcset = srcset.map(({ url, density }) => `${url} ${density}x`).join(", ");
   return img;
 }
 
-/** Puts an emote into a button. It moves only under the pointer, to keep hundreds of them light. */
+const srcsetOf = (images: ImageSet["srcset"]) => images.map(({ url, density }) => `${url} ${density}x`).join(", ");
+
+/** Puts an emote into a button, without animation, to keep hundreds of them light. */
 function showEmote(button: HTMLButtonElement, emote: Emote): void {
-  let still: HTMLElement;
-  let hovered = false;
-  const img = emoteImage(emote.name, []);
+  const img = emoteImage(emote.name);
   img.loading = "lazy";
   if (emote.animated && !emote.still) {
-    // BetterTTV has no still versions: keep the first frame.
+    // BetterTTV and Kick have no still versions: keep the first frame.
     img.onload = () => {
       const canvas = document.createElement("canvas");
       canvas.width = img.naturalWidth;
       canvas.height = img.naturalHeight;
       canvas.getContext("2d")?.drawImage(img, 0, 0);
-      still = canvas;
-      if (img.isConnected) img.replaceWith(canvas);
+      img.replaceWith(canvas);
     };
   }
-  img.srcset = (emote.still ?? emote.srcset).map(({ url, density }) => `${url} ${density}x`).join(", ");
-  still = img;
+  img.srcset = srcsetOf(emote.still ?? emote.srcset);
   button.append(img);
-  if (!emote.animated) return;
-  button.onmouseenter = () => {
-    hovered = true;
-    const moving = emoteImage(emote.name, emote.srcset);
-    moving.onload = () => hovered && button.replaceChildren(moving);
-  };
-  button.onmouseleave = () => {
-    hovered = false;
-    button.replaceChildren(still);
-  };
 }
 
 /** The menu with all emotes that the user can send. */
@@ -58,6 +45,9 @@ export class EmoteMenu {
   private readonly toggle = byId("emoteButton");
   /** Null until the user picks one; then the first tab that has emotes is shown. */
   private tab: EmoteTab | null = null;
+  private readonly emotes = new WeakMap<Element, Emote>();
+  /** The emote under the pointer, the only one that moves. */
+  private moving: { button: Element; img: HTMLImageElement } | null = null;
 
   constructor(private readonly t: Translate, private readonly options: EmoteMenuOptions) {
     this.search.placeholder = t("searchEmotes");
@@ -74,6 +64,9 @@ export class EmoteMenu {
       const emote = (event.target as Element).closest<HTMLElement>("[data-emote]")?.dataset.emote;
       if (emote) options.choose(emote);
     };
+    // Watched for the whole list: a fast pointer does not leave every single button in a way that WebKit reports.
+    this.list.onpointerover = (event) => this.animate((event.target as Element).closest("[data-emote]"));
+    this.list.onpointerleave = () => this.animate(null);
     byId("emoteTabs").onclick = (event) => {
       const tab = (event.target as Element).closest<HTMLElement>("[data-tab]")?.dataset.tab;
       if (!tab) return;
@@ -85,6 +78,26 @@ export class EmoteMenu {
 
   private get shown(): boolean {
     return !this.root.hidden;
+  }
+
+  /** Lets the emote in this button move, and stops the one before. */
+  private animate(button: Element | null): void {
+    if (button === (this.moving?.button ?? null)) return;
+    if (this.moving) {
+      this.moving.img.remove();
+      this.moving.button.classList.remove("moving");
+      this.moving = null;
+    }
+    const emote = button && this.emotes.get(button);
+    if (!button || !emote?.animated) return;
+    const img = emoteImage(emote.name);
+    const moving = (this.moving = { button, img });
+    img.onload = () => {
+      if (this.moving !== moving) return;
+      button.append(img);
+      button.classList.add("moving");
+    };
+    img.srcset = srcsetOf(emote.srcset);
   }
 
   private open(): void {
@@ -99,6 +112,7 @@ export class EmoteMenu {
   close(): void {
     this.root.hidden = true;
     this.toggle.classList.remove("active");
+    this.animate(null);
     this.list.replaceChildren();
   }
 
@@ -120,6 +134,7 @@ export class EmoteMenu {
       return button;
     }));
 
+    this.animate(null);
     const groups = options.groups(tab, search);
     this.list.replaceChildren(...groups.map(({ title, emotes }) => {
       const section = document.createElement("section");
@@ -130,6 +145,7 @@ export class EmoteMenu {
         button.type = "button";
         button.title = emote.name;
         button.dataset.emote = emote.name;
+        this.emotes.set(button, emote);
         showEmote(button, emote);
         return button;
       }));

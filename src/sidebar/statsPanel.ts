@@ -1,11 +1,11 @@
 import { formatMinutes, type Language, type Translate } from "../core/i18n";
-import { isEmpty, PERIODS, scaleTop, statsFor, type Period, type PeriodStats, type Watching, type WatchStats } from "../core/watchStats";
+import { countTop, isEmpty, METRICS, PERIODS, scaleTop, statsFor, type AllStats, type Metric, type Period, type PeriodStats, type Watching } from "../core/watchStats";
 import { confirmButton, make, pageBar } from "./dom";
 
 interface StatsPanelOptions {
   close(): void;
   /** An empty string means all channels. */
-  reset(channel: string): void;
+  reset(metric: Metric, channel: string): void;
 }
 
 const PERIOD_TEXTS = { 7: "period7", 30: "period30", 364: "period364", 0: "periodAll" } as const;
@@ -42,9 +42,10 @@ function svg(...paths: [className: string, path: string][]): SVGSVGElement {
   return root;
 }
 
-/** The page with the time spent on each channel. */
+/** The page with the time spent on each channel and the messages sent there. */
 export class StatsPanel {
-  private stats: WatchStats | null = null;
+  private stats: AllStats | null = null;
+  private metric: Metric = "watched";
   private period: Period = 0;
   /** The channel on the curve, or empty for all. */
   private selected = "";
@@ -73,7 +74,7 @@ export class StatsPanel {
     this.content.replaceChildren();
   }
 
-  setStats(stats: WatchStats): void {
+  setStats(stats: AllStats): void {
     this.stats = stats;
     if (this.opened) this.draw();
   }
@@ -81,28 +82,39 @@ export class StatsPanel {
   private draw(): void {
     const { t, stats } = this;
     if (!stats) return this.content.replaceChildren();
-    if (isEmpty(stats)) return this.content.replaceChildren(make("p", { className: "hint", textContent: t("statsEmpty") }));
+    const { metric } = this;
+    const metrics = make("div", { className: "periods" }, ...METRICS.map((id) =>
+      this.choice(t(`stats_${id}`), id === metric, () => (this.metric = id))));
+    if (isEmpty(stats[metric])) {
+      return this.content.replaceChildren(metrics, make("p", { className: "hint", textContent: t(`statsEmpty_${metric}`) }));
+    }
 
-    const shown = statsFor(stats, this.period, new Date());
+    const shown = statsFor(stats[metric], this.period, new Date());
     const one = shown.channels.find(({ id }) => id === this.selected);
     if (!one) this.selected = "";
     const focus = one ?? shown.all;
-    const undated = focus.seconds - focus.dated;
+    const undated = focus.amount - focus.dated;
     this.content.replaceChildren(
+      metrics,
       make("div", { className: "periods" }, ...PERIODS.map((period) =>
         this.choice(t(PERIOD_TEXTS[period]), period === this.period, () => (this.period = period)))),
       make("div", { className: "tiles" },
-        this.tile("statsTotal", formatMinutes(focus.seconds, t)),
-        this.tile("statsDays", focus.activeDays.toLocaleString(this.language)),
-        this.tile("statsAverage", formatMinutes(focus.dated / (focus.activeDays || 1), t))),
+        this.tile("statsTotal", this.format(focus.amount)),
+        this.tile(`statsDays_${metric}`, focus.activeDays.toLocaleString(this.language)),
+        this.tile(`statsAverage_${metric}`, this.format(focus.dated / (focus.activeDays || 1)))),
       this.chart(shown, one),
-      ...(undated >= 60 ? [make("p", { className: "hint", textContent: t("statsUndated", formatMinutes(undated, t)) })] : []),
+      ...(metric === "watched" && undated >= 60 ? [make("p", { className: "hint", textContent: t("statsUndated", formatMinutes(undated, t)) })] : []),
       make("h2", { textContent: t("statsChannels") }),
-      ...(shown.channels.length ? shown.channels.map((channel) => this.channel(channel, shown.channels[0]!.seconds))
+      ...(shown.channels.length ? shown.channels.map((channel) => this.channel(channel, shown.channels[0]!.amount))
         : [make("p", { className: "hint", textContent: t("statsNothing") })]),
-      confirmButton(one ? t("statsResetOne", one.id.split("/")[1]!) : t("statsReset"), t("resetConfirm"),
-        () => this.options.reset(this.selected)),
+      confirmButton(one ? t(`statsResetOne_${metric}`, one.id.split("/")[1]!) : t(`statsReset_${metric}`), t("resetConfirm"),
+        () => this.options.reset(metric, this.selected)),
     );
+  }
+
+  private format(amount: number): string {
+    return this.metric === "watched" ? formatMinutes(amount, this.t)
+      : amount.toLocaleString(this.language, { maximumFractionDigits: 1 });
   }
 
   /** A button that stays pressed. */
@@ -116,13 +128,13 @@ export class StatsPanel {
     return button;
   }
 
-  private tile(label: "statsTotal" | "statsDays" | "statsAverage", value: string): HTMLElement {
+  private tile(label: "statsTotal" | `statsDays_${Metric}` | `statsAverage_${Metric}`, value: string): HTMLElement {
     return make("div", {}, make("strong", { textContent: value }), make("span", { textContent: this.t(label) }));
   }
 
   private chart({ step, points, all }: PeriodStats, one: Watching | undefined): HTMLElement {
     const { t } = this;
-    const top = scaleTop(Math.max(...all.curve));
+    const top = (this.metric === "watched" ? scaleTop : countTop)(Math.max(...all.curve));
     const focus = one ?? all;
     const line = linePath(focus.curve, top);
     const guide = make("div", { className: "guide", hidden: true });
@@ -132,7 +144,7 @@ export class StatsPanel {
         ...(one ? [["context", linePath(all.curve, top)] as [string, string]] : []),
         ["area", `${line}V100H0Z`], ["line", line]),
       ...[top, top / 2].map((value) => {
-        const label = make("span", { className: "scale", textContent: formatMinutes(value, t) });
+        const label = make("span", { className: "scale", textContent: this.format(value) });
         label.style.top = `${place(value, top)}%`;
         return label;
       }),
@@ -151,8 +163,8 @@ export class StatsPanel {
         label.textContent = t(step === 1 ? "statsPerDay" : "statsPerWeek");
       } else {
         const { from, to } = points[index]!;
-        const everything = one ? ` · ${t("statsOfAll", formatMinutes(all.curve[index]!, t))}` : "";
-        value.textContent = formatMinutes(focus.curve[index]!, t);
+        const everything = one ? ` · ${t("statsOfAll", this.format(all.curve[index]!))}` : "";
+        value.textContent = this.format(focus.curve[index]!);
         label.textContent = (step === 1 ? dates.format(from) : dates.formatRange(from, to)) + everything;
         guide.style.left = dot.style.left = `${across(index, points.length)}%`;
         dot.style.top = `${place(focus.curve[index]!, top)}%`;
@@ -185,11 +197,11 @@ export class StatsPanel {
     const row = this.choice("", active, () => (this.selected = active ? "" : channel.id));
     row.classList.add("channel");
     const bar = make("span", { className: "share" });
-    bar.style.width = `${(channel.seconds / most) * 100}%`;
+    bar.style.width = `${(channel.amount / most) * 100}%`;
     row.append(
       make("span", { className: "themeName", textContent: name, title: name }, make("small", { textContent: ` ${PLATFORMS[platform]}` })),
       svg(["line", linePath(channel.curve, Math.max(...channel.curve) || 1)]),
-      make("span", { className: "time", textContent: formatMinutes(channel.seconds, this.t) }), bar);
+      make("span", { className: "time", textContent: this.format(channel.amount) }), bar);
     return row;
   }
 }

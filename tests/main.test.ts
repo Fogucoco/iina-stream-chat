@@ -96,20 +96,30 @@ describe("main script", () => {
     expect(sidebar.postMessage).toHaveBeenLastCalledWith("accountNotSaved", pack({ platform: "kick" }));
   });
 
-  it("answers with the watch times, imports others and resets them", async () => {
+  it("answers with the statistics, imports others and resets them", async () => {
+    vi.setSystemTime(new Date(2026, 0, 2, 12));
     const { events, pageListeners, setPreference, sidebar, window } = await load();
     window.loaded = true;
     events["iina.window-loaded"]!();
     setPreference("watchTimes", "damaged");
+    setPreference("sentMessages", "damaged");
     const last = () => sidebar.postMessage.mock.calls.filter(([name]) => name === "stats").at(-1)![1];
-    const stats = { totals: { "kick/b": 5 }, days: { "2026-01-01": { "kick/b": 5 } } };
+    const none = { totals: {}, days: {} };
+    const watched = { totals: { "kick/b": 5 }, days: { "2026-01-01": { "kick/b": 5 } } };
+    const sent = { totals: { "kick/b": 2 }, days: { "2026-01-01": { "kick/b": 2 } } };
     pageListeners.askStats!({});
-    expect(last()).toEqual(pack({ totals: {}, days: {} }));
-    pageListeners.importStats!({ json: JSON.stringify(stats) });
-    pageListeners.importStats!({ json: JSON.stringify(stats) });
-    expect(last()).toEqual(pack(stats));
-    pageListeners.resetStats!({ channel: "" });
-    expect(last()).toEqual(pack({ totals: {}, days: {} }));
+    expect(last()).toEqual(pack({ watched: none, sent: none }));
+    pageListeners.importStats!({ json: JSON.stringify({ watched, sent }) });
+    pageListeners.importStats!({ json: JSON.stringify({ watched, sent }) });
+    expect(last()).toEqual(pack({ watched, sent }));
+    pageListeners.sent!({ channel: "kick/b" });
+    pageListeners.sent!({ channel: "twitch/a" });
+    const more = { totals: { "kick/b": 3, "twitch/a": 1 }, days: { ...sent.days, "2026-01-02": { "kick/b": 1, "twitch/a": 1 } } };
+    expect(last()).toEqual(pack({ watched, sent: more }));
+    pageListeners.resetStats!({ metrics: ["sent"], channel: "kick/b" });
+    expect(last()).toEqual(pack({ watched, sent: { totals: { "twitch/a": 1 }, days: { "2026-01-02": { "twitch/a": 1 } } } }));
+    pageListeners.resetStats!({ metrics: ["watched", "sent"], channel: "" });
+    expect(last()).toEqual(pack({ watched: none, sent: none }));
   });
 
   it("counts watch time and does not touch mpv once the window has closed", async () => {

@@ -154,18 +154,18 @@ export class KickSession extends Session<KickEvent> {
     }
   }
 
-  async send(text: string, replyTo: string): Promise<void> {
+  async send(text: string, replyTo: string): Promise<boolean> {
     const { user } = this.account;
     const chat = this.chat as KickChat;
     const native = new Map(this.emotes.nativeSets.flatMap(({ emotes }) => emotes.map((emote) => [emote.name, emote] as const)));
     const message = prepareKickMessage(text, native);
-    if (!message || !user) return;
-    if (!this.ownerId) return this.notice(this.t("notReady"));
-    if (isKickCommand(message)) return this.notice(this.t("unknownCommand", message.split(" ")[0]!));
+    if (!message || !user) return false;
+    if (!this.ownerId) return this.refuse(this.t("notReady"));
+    if (isKickCommand(message)) return this.refuse(this.t("unknownCommand", message.split(" ")[0]!));
     const limit = this.rateLimiter.check(kickLimits(chat.privileged || user.id === this.ownerId, Boolean(chat.modes?.slow)));
     if (limit) {
       if (limit.report) this.notice(this.t(limit.problem));
-      return;
+      return false;
     }
     let problem: string;
     try {
@@ -178,6 +178,6 @@ export class KickSession extends Session<KickEvent> {
     } catch (error) {
       problem = this.t("sendFailed", String(error));
     }
-    if (problem && !this.closed) this.notice(problem);
+    return problem ? this.refuse(problem) : true;
   }
 }

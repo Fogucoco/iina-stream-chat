@@ -5,9 +5,11 @@ import { languageOf, translator, type Language, type TextKey, type Translate } f
 import { channelId, channelUrl, type KickRequest, type ToMain, type ToPage } from "../core/protocol";
 import { parseSettings, type Settings } from "../core/settings";
 import { brightnessOf, colorsFor, DEFAULT_THEME, findTheme, type Theme, type ThemeColors } from "../core/themes";
+import { METRICS } from "../core/watchStats";
 import { TwitchAccount, type AccountOptions } from "./account";
 import { KickPanel, TwitchPanel } from "./accountPanel";
 import { Composer } from "./composer";
+import { edgeHelp } from "./edgeHelp";
 import { EmoteMenu } from "./emoteMenu";
 import { InfoLine } from "./infoLine";
 import { keepKeyboardInFields } from "./keyboard";
@@ -102,7 +104,7 @@ class App {
     };
     for (const panel of Object.values(this.accountPanels)) panel.update();
     this.composer = new Composer(t, {
-      send: (text, replyTo) => void this.session?.send(text, replyTo),
+      send: (text, replyTo) => void this.send(text, replyTo),
       emotes: () => this.session?.emotes.usable(this.user?.id ?? "") ?? new Map(),
       chatters: () => this.chatters(),
       onFocus: () => this.loadOwnEmotes(),
@@ -127,11 +129,11 @@ class App {
           post("askStats", {});
         },
         import: (stats) => post("importStats", { json: JSON.stringify(stats) }),
-        reset: () => post("resetStats", { channel: "" }),
+        reset: () => post("resetStats", { metrics: METRICS, channel: "" }),
       });
     this.statsPanel = new StatsPanel(byId("settings"), t, language, {
       close: () => this.showSettings(true),
-      reset: (channel) => post("resetStats", { channel }),
+      reset: (metric, channel) => post("resetStats", { metrics: [metric], channel }),
     });
     this.themePanel = new ThemePanel(byId("settings"), t, {
       settings: () => this.settings,
@@ -147,6 +149,7 @@ class App {
       element.title = t(element.dataset.title as TextKey);
       element.setAttribute("aria-label", element.title);
     }
+    byId("hintText").append(edgeHelp(t));
     byId<HTMLInputElement>("input").placeholder = t("channelField");
     byId<HTMLTextAreaElement>("message").placeholder = t("messageField");
     this.connectControls();
@@ -177,6 +180,11 @@ class App {
     const people = this.session?.chat.recentChatters() ?? [];
     const owner = this.channel?.name.toLowerCase();
     return !owner || people.some(({ login }) => login === owner) ? people : [...people, { login: owner, name: this.channel!.name }];
+  }
+
+  private async send(text: string, replyTo: string): Promise<void> {
+    const channel = channelId(this.channel);
+    if (await this.session?.send(text, replyTo)) post("sent", { channel });
   }
 
   private loadOwnEmotes(): void {

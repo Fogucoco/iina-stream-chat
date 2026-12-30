@@ -89,8 +89,8 @@ export abstract class Session<Event> implements LiveEvents {
 
   /** The user logged in or out. */
   abstract accountChanged(): void;
-  /** Sends a message, or tells the user in the chat why it could not. */
-  abstract send(text: string, replyTo: string): Promise<void>;
+  /** Sends a message, or tells the user in the chat why it could not. Returns whether it went out. */
+  abstract send(text: string, replyTo: string): Promise<boolean>;
   /** Loads the platform's own emotes that the user can send, once they start writing. */
   abstract loadOwnEmotes(): Promise<void>;
 
@@ -134,6 +134,12 @@ export abstract class Session<Event> implements LiveEvents {
 
   notice(text: string): void {
     this.store.add(this.chat.system(text));
+  }
+
+  /** Says why a message was not sent. */
+  protected refuse(text: string): false {
+    if (!this.closed) this.notice(text);
+    return false;
   }
 
   // History

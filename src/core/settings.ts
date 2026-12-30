@@ -1,5 +1,5 @@
 import { DEFAULT_THEME, findTheme, mergeThemes, parseTheme, type Theme } from "./themes";
-import { isEmpty, parseStats, type WatchStats } from "./watchStats";
+import { isEmpty, METRICS, parseStats, type AllStats } from "./watchStats";
 
 /** Defaults follow Chatterino7 unless a comment says otherwise. */
 export interface PhraseRule {
@@ -175,16 +175,16 @@ export function resetSettings(settings: Settings, groups: readonly ResetGroup[])
   return parseSettings(JSON.stringify({ ...settings, ...Object.fromEntries(keys.map((key) => [key, DEFAULT_SETTINGS[key]])) }));
 }
 
-/** Settings as text to share or keep. The Twitch login is not among them. */
-export function exportSettings(settings: Settings, withThemes: boolean, watchTime: WatchStats | null): string {
+/** Settings as text to share or keep. The logins are not among them. */
+export function exportSettings(settings: Settings, withThemes: boolean, stats: AllStats | null): string {
   const { themes, edgeHintSeen: _, ...rest } = settings;
-  return JSON.stringify({ ...rest, ...(withThemes ? { themes } : {}), ...(watchTime ? { watchTime } : {}) }, null, 2);
+  return JSON.stringify({ ...rest, ...(withThemes ? { themes } : {}), ...(stats ? { watchTime: stats.watched, sentMessages: stats.sent } : {}) }, null, 2);
 }
 
 export interface SettingsImport {
   themes: Theme[];
   /** Null if the text brings none. */
-  watchTime: WatchStats | null;
+  stats: AllStats | null;
   apply(current: Settings, withThemes: boolean): Settings;
 }
 
@@ -198,10 +198,10 @@ export function readSettings(text: string): SettingsImport | null {
   }
   if (!saved || typeof saved !== "object" || !Object.keys(DEFAULT_SETTINGS).some((key) => Object.hasOwn(saved, key))) return null;
   const imported = parseThemes(saved.themes);
-  const watchTime = parseStats(saved.watchTime);
+  const stats: AllStats = { watched: parseStats(saved.watchTime), sent: parseStats(saved.sentMessages) };
   return {
     themes: imported,
-    watchTime: isEmpty(watchTime) ? null : watchTime,
+    stats: METRICS.every((metric) => isEmpty(stats[metric])) ? null : stats,
     apply(current, withThemes) {
       const themes = withThemes ? mergeThemes(current.themes, imported) : current.themes;
       const next = { ...current, ...saved, themes, edgeHintSeen: current.edgeHintSeen };

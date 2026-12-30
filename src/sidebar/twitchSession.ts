@@ -212,18 +212,18 @@ export class TwitchSession extends Session<IrcMessage> {
     }
   }
 
-  async send(text: string, replyTo: string): Promise<void> {
+  async send(text: string, replyTo: string): Promise<boolean> {
     const { user } = this.account;
     const { roomId } = this.chat as TwitchChat;
     const privileged = (this.chat as TwitchChat).privileged || user?.login === this.channel;
     const message = prepareMessage(text, privileged ? "" : this.lastSent);
-    if (!message || !user) return;
-    if (!roomId) return this.notice(this.t("notReady"));
-    if (isUnknownCommand(message)) return this.notice(this.t("unknownCommand", message.split(" ")[0]!));
+    if (!message || !user) return false;
+    if (!roomId) return this.refuse(this.t("notReady"));
+    if (isUnknownCommand(message)) return this.refuse(this.t("unknownCommand", message.split(" ")[0]!));
     const limit = rateLimiter.check(twitchLimits(privileged));
     if (limit) {
       if (limit.report) this.notice(this.t(limit.problem));
-      return;
+      return false;
     }
     this.lastSent = message;
     let problem: string;
@@ -235,7 +235,7 @@ export class TwitchSession extends Session<IrcMessage> {
     } catch (error) {
       problem = this.t("sendFailed", String(error));
     }
-    if (problem && !this.closed) this.notice(problem);
+    return problem ? this.refuse(problem) : true;
   }
 
   private sendProblem(status: number, json: any): string {

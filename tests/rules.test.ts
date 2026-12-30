@@ -142,12 +142,17 @@ describe("settings as text", () => {
     }
   });
 
-  it("brings watch times only if they were exported", () => {
-    const times = { totals: { "twitch/a": 9 }, days: { "2026-01-01": { "twitch/a": 9 } } };
-    const text = exportSettings(mine, true, times);
-    expect(readSettings(text)!.watchTime).toEqual(times);
-    expect(readSettings(text)!.apply(DEFAULT_SETTINGS, true)).not.toHaveProperty("watchTime");
-    expect(readSettings(exportSettings(mine, true, null))!.watchTime).toBeNull();
+  it("brings statistics only if they were exported", () => {
+    const amounts = (count: number) => ({ totals: { "twitch/a": count }, days: { "2026-01-01": { "twitch/a": count } } });
+    const stats = { watched: amounts(9), sent: amounts(2) };
+    const text = exportSettings(mine, true, stats);
+    expect(readSettings(text)!.stats).toEqual(stats);
+    const applied = readSettings(text)!.apply(DEFAULT_SETTINGS, true);
+    for (const key of ["watchTime", "sentMessages"]) expect(applied).not.toHaveProperty(key);
+    expect(readSettings(exportSettings(mine, true, null))!.stats).toBeNull();
+    // Exported before messages were counted.
+    const { sentMessages: _, ...old } = JSON.parse(text);
+    expect(readSettings(JSON.stringify(old))!.stats).toEqual({ watched: amounts(9), sent: { totals: {}, days: {} } });
   });
 
   it("rejects other text", () => {

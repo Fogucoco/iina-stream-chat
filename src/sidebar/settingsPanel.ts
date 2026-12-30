@@ -5,8 +5,9 @@ import {
   TIMESTAMP_FORMATS, type PhraseRule, type ResetGroup, type Settings,
 } from "../core/settings";
 import { themesFor, type Mode } from "../core/themes";
-import type { WatchStats } from "../core/watchStats";
+import type { AllStats } from "../core/watchStats";
 import { confirmButton, copyButton, make } from "./dom";
+import { edgeHelp } from "./edgeHelp";
 
 type Change = (settings: Settings) => void;
 
@@ -36,14 +37,14 @@ export function hotkeyLabel(hotkey: string): string {
   return parts.map((part, i) => (i === parts.length - 1 ? part.toUpperCase() : (symbols[part] ?? part))).join("");
 }
 
-interface WatchTimeOptions {
+interface StatsOptions {
   open(): void;
-  import(stats: WatchStats): void;
+  import(stats: AllStats): void;
   reset(): void;
 }
 
 export class SettingsPanel {
-  private stats: WatchStats | null = null;
+  private stats: AllStats | null = null;
 
   constructor(
     private readonly root: HTMLElement,
@@ -53,11 +54,11 @@ export class SettingsPanel {
     /** Shown first; they draw themselves. */
     private readonly accounts: HTMLElement[],
     private readonly editTheme: () => void,
-    private readonly watchTime: WatchTimeOptions,
+    private readonly statsPage: StatsOptions,
   ) {}
 
-  /** Watch times for the export. */
-  setStats(stats: WatchStats): void {
+  /** Statistics for the export. */
+  setStats(stats: AllStats): void {
     this.stats = stats;
     this.updateExport();
   }
@@ -107,8 +108,8 @@ export class SettingsPanel {
               this.text(item.replacement, "", (replacement) => save({ replacement })))]),
           ]),
       ),
-      section("behavior", this.checkbox("autoOpen", "autoOpen"), this.hotkey()),
-      section("stats", this.wide("openStats", () => this.watchTime.open())),
+      section("behavior", this.checkbox("autoOpen", "autoOpen"), this.hotkey(), edgeHelp(t)),
+      section("stats", this.wide("openStats", () => this.statsPage.open())),
       section("transfer", this.export(), this.import()),
       section("reset", this.reset()),
     );
@@ -270,8 +271,8 @@ export class SettingsPanel {
     const { t } = this;
     const field = make("textarea", { readOnly: true, spellcheck: false, className: "exported" });
     let withThemes = true;
-    let withTimes = true;
-    this.updateExport = () => (field.value = exportSettings(this.settings, withThemes, withTimes ? this.stats : null));
+    let withStats = true;
+    this.updateExport = () => (field.value = exportSettings(this.settings, withThemes, withStats ? this.stats : null));
     this.updateExport();
     return make("details", {}, make("summary", { textContent: t("exportSettings") }),
       make("p", { className: "hint", textContent: t("exportSettingsHint") }),
@@ -279,8 +280,8 @@ export class SettingsPanel {
         withThemes = on;
         this.updateExport();
       }),
-      this.toggle(t("exportTimes"), withTimes, (on) => {
-        withTimes = on;
+      this.toggle(t("exportStats"), withStats, (on) => {
+        withStats = on;
         this.updateExport();
       }),
       field, make("div", { className: "buttons" }, copyButton(field, t("copyText"), t("copied"))));
@@ -291,15 +292,15 @@ export class SettingsPanel {
     const field = make("textarea", { rows: 4, placeholder: t("importSettingsHint"), spellcheck: false });
     const status = make("p");
     let withThemes = true;
-    let withTimes = true;
+    let withStats = true;
     const themes = this.toggle(t("importThemes"), withThemes, (on) => (withThemes = on));
-    const times = this.toggle(t("importTimes"), withTimes, (on) => (withTimes = on));
+    const stats = this.toggle(t("importStats"), withStats, (on) => (withStats = on));
     const button = make("button", { type: "button", textContent: t("import"), disabled: true });
     field.oninput = () => {
       const found = readSettings(field.value);
       button.disabled = !found;
       themes.hidden = found?.themes.length === 0;
-      times.hidden = found?.watchTime === null;
+      stats.hidden = found?.stats === null;
       status.className = "error";
       status.textContent = found || !field.value.trim() ? "" : t("importSettingsFailed");
     };
@@ -307,7 +308,7 @@ export class SettingsPanel {
       const found = readSettings(field.value);
       if (!found) return;
       const settings = found.apply(this.settings, withThemes);
-      if (withTimes && found.watchTime) this.watchTime.import(found.watchTime);
+      if (withStats && found.stats) this.statsPage.import(found.stats);
       this.onChange(settings);
       this.render(settings);
       // The page has been drawn again: say there that it worked.
@@ -316,7 +317,7 @@ export class SettingsPanel {
       done.append(make("p", { className: "hint", textContent: t("settingsImported") }));
       done.scrollIntoView({ block: "nearest" });
     };
-    return make("details", { className: "import" }, make("summary", { textContent: t("importSettings") }), field, status, themes, times, button);
+    return make("details", { className: "import" }, make("summary", { textContent: t("importSettings") }), field, status, themes, stats, button);
   }
 
   /** Adds an icon that shows an explanation: on a click below the row, and as a tooltip. */
@@ -338,7 +339,7 @@ export class SettingsPanel {
     const button = () => {
       const reset = confirmButton(t("resetChosen"), t("resetConfirm"), () => {
         const settings = resetSettings(this.settings, [...chosen].filter((group) => group !== "stats"));
-        if (chosen.has("stats")) this.watchTime.reset();
+        if (chosen.has("stats")) this.statsPage.reset();
         this.onChange(settings);
         this.render(settings);
         const done = make("p", { className: "hint", textContent: t("resetDone") });

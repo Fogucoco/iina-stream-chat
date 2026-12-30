@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addTime, mergeStats, parseStats, scaleTop, statsFor, type WatchStats } from "../src/core/watchStats";
+import { addAmount, countTop, mergeStats, parseStats, scaleTop, statsFor, type WatchStats } from "../src/core/watchStats";
 
 const now = new Date(2026, 2, 30, 12);
 const stats: WatchStats = {
@@ -9,26 +9,26 @@ const stats: WatchStats = {
 
 describe("watch statistics", () => {
   it("adds time to the total and to the day", () => {
-    const next = addTime(addTime({ totals: {}, days: {} }, "twitch/a", 10, "2026-01-01"), "twitch/a", 5, "2026-01-02");
+    const next = addAmount(addAmount({ totals: {}, days: {} }, "twitch/a", 10, "2026-01-01"), "twitch/a", 5, "2026-01-02");
     expect(next).toEqual({ totals: { "twitch/a": 15 }, days: { "2026-01-01": { "twitch/a": 10 }, "2026-01-02": { "twitch/a": 5 } } });
   });
 
   it("shows a period by day, across a change of the clock", () => {
     const { step, points, all, channels } = statsFor(stats, 7, now);
     expect([step, points.length, points[0]!.from.getDate()]).toEqual([1, 7, 24]);
-    expect(all).toMatchObject({ seconds: 350, activeDays: 2, curve: [0, 0, 0, 0, 250, 0, 100] });
-    expect(channels.map(({ id, seconds }) => [id, seconds])).toEqual([["twitch/a", 300], ["kick/b", 50]]);
+    expect(all).toMatchObject({ amount: 350, activeDays: 2, curve: [0, 0, 0, 0, 250, 0, 100] });
+    expect(channels.map(({ id, amount }) => [id, amount])).toEqual([["twitch/a", 300], ["kick/b", 50]]);
   });
 
   it("shows all time with what was counted before there were days", () => {
     const { points, all } = statsFor(stats, 0, now);
-    expect([points.length, all.seconds, all.dated]).toEqual([30, 1050, 650]);
-    expect(statsFor({ totals: stats.totals, days: {} }, 0, now)).toMatchObject({ all: { seconds: 1050, dated: 0 }, points: { length: 7 } });
+    expect([points.length, all.amount, all.dated]).toEqual([30, 1050, 650]);
+    expect(statsFor({ totals: stats.totals, days: {} }, 0, now)).toMatchObject({ all: { amount: 1050, dated: 0 }, points: { length: 7 } });
   });
 
   it("shows long periods by week", () => {
     const { step, all } = statsFor(stats, 364, now);
-    expect([step, all.curve.length, all.curve.at(-1), all.seconds]).toEqual([7, 52, 350, 650]);
+    expect([step, all.curve.length, all.curve.at(-1), all.amount]).toEqual([7, 52, 350, 650]);
   });
 
   it("merges imported times without counting them twice", () => {
@@ -50,5 +50,6 @@ describe("watch statistics", () => {
 
   it("ends scales at round times", () => {
     expect([0, 601, 3600, 90_000, 400_000].map(scaleTop)).toEqual([600, 1800, 3600, 172_800, 518_400]);
+    expect([0, 1, 3, 5, 11, 41, 400, 401].map(countTop)).toEqual([2, 2, 4, 10, 20, 100, 400, 1000]);
   });
 });

@@ -1,5 +1,5 @@
 import type { ChannelRef, Platform } from "./channel";
-import type { WatchStats } from "./watchStats";
+import type { AllStats, Metric } from "./watchStats";
 
 /** Messages from IINA's main script to the page. They travel through `pack`. */
 export interface ToPage {
@@ -11,7 +11,7 @@ export interface ToPage {
   /** Seconds that the user has watched a channel, such as "twitch/name". */
   watched: { channel: string; session: number; total: number };
   /** The answer to `askStats`, `importStats` and `resetStats`. */
-  stats: WatchStats;
+  stats: AllStats;
   playback: { playing: boolean; channel: ChannelRef | null };
   macosTheme: { dark: boolean };
   /** The answer to `kick`, or null if the request failed. */
@@ -27,10 +27,12 @@ export interface ToMain {
   channel: { id: string };
   settings: { json: string };
   askStats: Record<string, never>;
-  /** Adds times from another Mac. */
+  /** The platform has accepted a message of the user. */
+  sent: { channel: string };
+  /** Adds statistics from another Mac. */
   importStats: { json: string };
   /** An empty string means all channels. */
-  resetStats: { channel: string };
+  resetStats: { metrics: readonly Metric[]; channel: string };
   saveAccount: { platform: Platform; json: string };
   readAccount: { platform: Platform };
   /** Asks for `macosTheme`. */

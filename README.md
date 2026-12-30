@@ -7,11 +7,11 @@ An [IINA](https://iina.io) plugin that shows live Twitch and Kick chat in IINA's
 ## Requirements
 
 - IINA 1.5.0 or later
-- "Edge-to-Edge Video" turned off in IINA, otherwise the sidebar covers the video
+- "Edge-to-Edge Video" turned off in IINA, otherwise the sidebar covers the video. The plugin shows how
 
 ## Stream info
 
-The line under the channel name shows the viewers, how long the stream lasts, and how long you have watched: since you opened the stream, and this channel in all. Pauses do not count. Watch times stay on your Mac, in the plugin's preferences. "Statistics by channel" in the settings shows them as curves for a week, a month, a year or all time, and can reset them. Twitch tells viewers and duration only after a login.
+The line under the channel name shows the viewers, how long the stream lasts, and how long you have watched: since you opened the stream, and this channel in all. Pauses do not count. Watch times stay on your Mac, in the plugin's preferences. "Statistics" in the settings shows them as curves for a week, a month, a year or all time, and can reset them. It also counts the messages that you send from the plugin. Twitch tells viewers and duration only after a login.
 
 ## Themes
 

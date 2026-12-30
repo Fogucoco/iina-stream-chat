@@ -27,6 +27,7 @@
   "preferenceDefaults": {
     "settings": "{}",
     "watchTimes": "{}",
-    "watchDays": "{}"
+    "watchDays": "{}",
+    "sentMessages": "{}"
   }
 }

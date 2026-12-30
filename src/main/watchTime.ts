@@ -1,4 +1,4 @@
-import { addTime, dayKey, removeChannel, type WatchStats } from "../core/watchStats";
+import { addAmount, dayKey, removeChannel, type WatchStats } from "../core/watchStats";
 
 const TICK_MS = 10_000;
 /** The Mac slept, or IINA was suspended: a longer gap between two ticks is not watching. */
@@ -71,6 +71,6 @@ export class WatchTime {
     this.last = now;
     if (!this.channel) return;
     this.session += seconds;
-    this.options.write(addTime(this.options.read(), this.channel, seconds, dayKey(new Date(now))), toDisk);
+    this.options.write(addAmount(this.options.read(), this.channel, seconds, dayKey(new Date(now))), toDisk);
   }
 }

@@ -3,7 +3,7 @@ import { channelFromPlayback, type Platform } from "../core/channel";
 import { languageOf, translator } from "../core/i18n";
 import { channelId, type KickRequest, type ToMain, type ToPage } from "../core/protocol";
 import { parseSettings } from "../core/settings";
-import { mergeStats, parseStats, type WatchStats } from "../core/watchStats";
+import { addAmount, dayKey, mergeStats, parseStats, removeChannel, type WatchStats } from "../core/watchStats";
 import { WatchTime } from "./watchTime";
 
 const { core, event, http, menu, mpv, preferences, sidebar, standaloneWindow, utils } = iina;
@@ -53,6 +53,14 @@ function writeStats({ totals, days }: WatchStats, toDisk: boolean): void {
   preferences.set("watchDays", JSON.stringify(days));
   preferences.set("watchTimes", JSON.stringify(totals));
   if (toDisk) preferences.sync();
+}
+
+/** Messages that the user has sent, counted like the watch time. */
+const readSent = (): WatchStats => parseStats(readJson(preferences.get("sentMessages")));
+
+function writeSent(stats: WatchStats): void {
+  preferences.set("sentMessages", JSON.stringify(stats));
+  preferences.sync();
 }
 
 const watchTime = new WatchTime({
@@ -160,15 +168,22 @@ function setUpSidebar(): void {
       () => post("kickAnswer", { id: request.id, json: null }),
     );
   });
-  const sendStats = () => post("stats", readStats());
+  const sendStats = () => post("stats", { watched: readStats(), sent: readSent() });
   listen("askStats", sendStats);
   listen("importStats", ({ json }) => {
-    writeStats(mergeStats(readStats(), parseStats(readJson(json))), true);
+    const imported = readJson(json) as { watched?: unknown; sent?: unknown } | null;
+    writeStats(mergeStats(readStats(), parseStats(imported?.watched)), true);
+    writeSent(mergeStats(readSent(), parseStats(imported?.sent)));
     sendStats();
     sendWatched();
   });
-  listen("resetStats", ({ channel }) => {
-    watchTime.reset(channel);
+  listen("sent", ({ channel }) => {
+    writeSent(addAmount(readSent(), channel, 1, dayKey(new Date())));
+    sendStats();
+  });
+  listen("resetStats", ({ metrics, channel }) => {
+    if (metrics.includes("watched")) watchTime.reset(channel);
+    if (metrics.includes("sent")) writeSent(channel ? removeChannel(readSent(), channel) : { totals: {}, days: {} });
     sendStats();
   });
   listen("settings", ({ json }) => {
