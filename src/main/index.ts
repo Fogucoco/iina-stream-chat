@@ -3,10 +3,9 @@ import { channelFromPlayback } from "../core/channel";
 import { languageOf, translator } from "../core/i18n";
 import { channelId, type KickRequest, type ToMain, type ToPage } from "../core/protocol";
 import { parseSettings } from "../core/settings";
-import { LIST_FONTS, SAVE_FILE } from "./scripts";
 import { WatchTime } from "./watchTime";
 
-const { core, event, file, http, menu, mpv, preferences, sidebar, standaloneWindow, utils } = iina;
+const { core, event, http, menu, mpv, preferences, sidebar, standaloneWindow, utils } = iina;
 
 /** Longer than IINA's 0.24 s sidebar animation, so that hiding starts after showing has ended. */
 const PRESELECT_MS = 350;
@@ -98,12 +97,6 @@ function askMacosTheme(): void {
   standaloneWindow.onMessage("dark", ({ dark }) => post("macosTheme", { dark: Boolean(dark) }));
 }
 
-async function runScript(script: string, ...args: string[]): Promise<string> {
-  const { status, stdout, stderr } = await utils.exec("/usr/bin/osascript", ["-l", "JavaScript", "-e", script, ...args]);
-  if (status !== 0) throw new Error(stderr);
-  return decodeURIComponent(stdout.trim());
-}
-
 function askKick(request: KickRequest): Promise<IinaHttpResponse> {
   const base = "https://web.kick.com/api/v1";
   switch (request.request) {
@@ -151,22 +144,6 @@ function setUpSidebar(): void {
       (response) => post("kickAnswer", { id: request.id, json: response.data }),
       () => post("kickAnswer", { id: request.id, json: null }),
     );
-  });
-  listen("saveTheme", ({ name, json }) => {
-    // Finder shows ":" as "/", which cannot be in a file name.
-    runScript(SAVE_FILE, `${name.replaceAll("/", ":")}.json`, json).then(
-      (output) => output === "failed" && post("themeNotSaved", {}),
-      () => post("themeNotSaved", {}),
-    );
-  });
-  listen("chooseTheme", () => {
-    utils.chooseFile(t("chooseFile"), { allowedFileTypes: ["json"] }).then((path) =>
-      post("themeFile", { text: file.read(path, {}) ?? "" })).catch(() => post("themeFile", { text: "" }));
-  });
-  listen("askFonts", () => {
-    runScript(LIST_FONTS).then(
-      (output) => post("fonts", { names: JSON.parse(output) }),
-    ).catch(() => post("fonts", { names: [] }));
   });
   listen("settings", ({ json }) => {
     preferences.set("settings", json);

@@ -10,8 +10,6 @@ declare const iina: {
   console: { log(message: string): void };
   core: { window: { loaded: boolean } };
   event: { on(name: string, callback: (...args: unknown[]) => void): string };
-  /** Paths outside the plugin's own folders need the "file-system" permission, and so does `exec`. */
-  file: { read(path: string, options: object): string | undefined };
   http: {
     get(url: string, options: { headers?: Record<string, string> }): Promise<IinaHttpResponse>;
     post(
@@ -35,9 +33,6 @@ declare const iina: {
     keychainRead(service: string, name: string): string | false;
     /** Cannot store an empty string over an existing item: it keeps the old one. */
     keychainWrite(service: string, name: string, password: string): boolean;
-    /** Never settles if the user cancels. */
-    chooseFile(title: string, options: { allowedFileTypes?: string[] }): Promise<string>;
-    exec(file: string, args: string[]): Promise<{ status: number; stdout: string; stderr: string }>;
     open(url: string): boolean;
     preferredLocalizations(): string[];
   };

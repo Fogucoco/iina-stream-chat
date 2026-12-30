@@ -72,7 +72,7 @@ class App {
   private choosing = false;
   private readonly view: ChatView;
   private readonly panel: SettingsPanel;
-  readonly themePanel: ThemePanel;
+  private readonly themePanel: ThemePanel;
   private readonly account: TwitchAccount;
   private readonly accountPanel: AccountPanel;
   private readonly composer: Composer;
@@ -116,9 +116,6 @@ class App {
       mode: () => this.mode,
       change: (next) => this.changeSettings(next),
       close: () => this.showSettings(true),
-      saveFile: (name, json) => post("saveTheme", { name, json }),
-      chooseFile: () => post("chooseTheme", {}),
-      askFonts: () => post("askFonts", {}),
     });
 
     for (const element of document.querySelectorAll<HTMLElement>("[data-text]")) {
@@ -343,9 +340,6 @@ listen("kickAnswer", ({ id, json }) => kickRequests.get(id)?.(json));
 listen("account", ({ json }) => accountRead?.(json));
 listen("accountNotSaved", () => app?.accountNotSaved());
 listen("watched", (state) => app?.watched(state));
-listen("fonts", ({ names }) => app?.themePanel.setFonts(names));
-listen("themeFile", ({ text }) => app?.themePanel.importText(text));
-listen("themeNotSaved", () => app?.themePanel.notSaved());
 listen("macosTheme", ({ dark }) => app?.macosTheme(dark));
 
 const reportVisible = () => {

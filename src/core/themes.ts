@@ -18,7 +18,7 @@ export type SystemFont = keyof typeof SYSTEM_FONTS;
 
 const isSystemFont = (font: string): font is SystemFont => Object.hasOwn(SYSTEM_FONTS, font);
 
-const fontStack = (font: string) => (isSystemFont(font) ? SYSTEM_FONTS[font] : `"${font}", "Helvetica Neue", sans-serif`);
+export const fontStack = (font: string) => (isSystemFont(font) ? SYSTEM_FONTS[font] : `"${font}", "Helvetica Neue", sans-serif`);
 
 export interface ThemeLayout {
   /** One of `SYSTEM_FONTS` or the name of an installed family. */
@@ -205,6 +205,12 @@ export function parseColor(value: unknown): string | null {
 
 const newId = () => `custom-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
+/** Reads the name of a font; null if it could break out of the style. */
+export function parseFont(value: string): string | null {
+  const name = value.trim();
+  return /^[^"\\\p{Cc}]{1,100}$/u.test(name) ? name : null;
+}
+
 function parseColors(value: any): ThemeColors | null {
   const colors: Partial<ThemeColors> = {};
   for (const key of [...MAIN_COLORS, ...EXTRA_COLORS]) {
@@ -234,7 +240,7 @@ export function parseTheme(value: any): Theme | null {
     if (typeof saved === typeof fallback) layout[key] = saved;
   }
   if (Object.hasOwn(OLD_FONTS, layout.font)) layout.font = OLD_FONTS[layout.font];
-  if (!/^[^"\\\p{Cc}]{1,100}$/u.test(layout.font)) layout.font = LAYOUTS.twitch.font;
+  layout.font = parseFont(layout.font) ?? LAYOUTS.twitch.font;
   for (const [key, [min, max]] of Object.entries(LAYOUT_LIMITS)) layout[key] = Math.min(max, Math.max(min, layout[key]));
 
   const name = typeof value.name === "string" ? value.name.trim().slice(0, NAME_LENGTH) : "";

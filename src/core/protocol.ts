@@ -11,10 +11,6 @@ export interface ToPage {
   watched: { channel: string; session: number; total: number };
   playback: { playing: boolean; channel: ChannelRef | null };
   macosTheme: { dark: boolean };
-  /** Names of the installed font families; empty if they are not known. */
-  fonts: { names: string[] };
-  themeFile: { text: string };
-  themeNotSaved: Record<string, never>;
   /** The answer to `kick`, or null if the request failed. */
   kickAnswer: { id: number; json: unknown };
 }
@@ -27,12 +23,6 @@ export interface ToMain {
   /** The channel whose chat is open, or an empty string. */
   channel: { id: string };
   settings: { json: string };
-  /** Lets the user choose where to save a theme. */
-  saveTheme: { name: string; json: string };
-  /** Lets the user choose a theme file; `themeFile` brings its text. */
-  chooseTheme: Record<string, never>;
-  /** Asks for `fonts`. */
-  askFonts: Record<string, never>;
   saveAccount: { json: string };
   readAccount: Record<string, never>;
   /** Asks for `macosTheme`. */

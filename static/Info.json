@@ -11,8 +11,7 @@
     "name": "Chat"
   },
   "permissions": [
-    "network-request",
-    "file-system"
+    "network-request"
   ],
   "allowedDomains": [
     "web.kick.com"

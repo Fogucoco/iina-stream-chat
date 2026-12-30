@@ -15,9 +15,7 @@ The line under the channel name shows the viewers, how long the stream lasts, an
 
 ## Themes
 
-The settings have one theme for dark mode and one for light mode, with Twitch, Kick and Chatterino built in. "Create or edit a theme" lets you start from basic colors, a copy or an imported theme, and opens an editor with a preview of every kind of message. A theme has a dark and a light version, or only one of them. Three colors are enough for each; the other colors, the font and the row layout can be changed too. Themes can be shared as text or as a file.
-
-The plugin asks IINA for the file system permission for this only: to open the macOS save window, to read the theme file you choose, and to list the installed fonts. kick.com has no light theme, so the light Kick theme is this plugin's own.
+The settings have one theme for dark mode and one for light mode, with Twitch, Kick and Chatterino built in. "Create or edit a theme" lets you start from basic colors, a copy or an imported theme, and opens an editor with a preview of every kind of message. A theme has a dark and a light version, or only one of them. Three colors are enough for each; the other colors, the font and the row layout can be changed too. Themes can be shared as text. kick.com has no light theme, so the light Kick theme is this plugin's own.
 
 ## Twitch login
 
