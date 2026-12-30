@@ -8,12 +8,15 @@ export function applyTheme(element: HTMLElement, colors: ThemeColors, layout: Th
   for (const [name, value] of Object.entries(themeStyle(colors, layout, fontSize))) element.style.setProperty(name, value);
 }
 
-/** Sample messages of every kind in the look of a theme. */
+/** Short messages that show every color: emotes, a link, highlights and an announcement. */
+const FEW = new Set(["mira", "helper", "firsttimer", "viewer42"]);
+
+/** Sample messages in the look of a theme: of every kind, or only a few for a small space. */
 export class ThemePreview {
   readonly element = make("div", { className: "preview" });
   private brightness: Mode | null = null;
 
-  constructor(private readonly t: Translate) {}
+  constructor(private readonly t: Translate, private readonly few = false) {}
 
   show(colors: ThemeColors, layout: ThemeLayout, settings: Settings): void {
     applyTheme(this.element, colors, layout, settings.chatFontSize);
@@ -21,7 +24,7 @@ export class ThemePreview {
     const brightness = brightnessOf(colors);
     if (brightness === this.brightness) return;
     this.brightness = brightness;
-    this.element.replaceChildren(...demoFrame(demoRows(settings, brightness, this.t), this.t));
+    this.element.replaceChildren(...demoFrame(demoRows(settings, brightness, this.t, this.few ? FEW : null), this.t));
   }
 
   /** Emotes would keep moving. The next `show` draws the messages again. */

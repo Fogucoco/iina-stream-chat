@@ -31,7 +31,7 @@ export class ThemePicker {
   constructor(t: Translate, private readonly options: ThemePickerOptions) {
     const { toggle, list } = this;
     this.chosen = this.marked = options.themes.find(({ id }) => id === options.chosen) ?? options.themes[0]!;
-    this.preview = new ThemePreview(t);
+    this.preview = new ThemePreview(t, true);
     this.popup = make("div", { className: "themePopup", hidden: true }, list,
       make("div", { className: "bubble" }, this.arrow, this.preview.element));
     list.onscroll = () => this.point();

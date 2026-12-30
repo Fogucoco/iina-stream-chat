@@ -54,8 +54,8 @@ function demoEmotes(): EmoteStore {
   return emotes;
 }
 
-/** Chat rows of every kind, made by the same code as the real ones. */
-export function demoRows(settings: Settings, mode: Mode, t: Translate): HTMLElement[] {
+/** Chat rows of every kind, made by the same code as the real ones. `logins` limits them to those users. */
+export function demoRows(settings: Settings, mode: Mode, t: Translate, logins: Set<string> | null = null): HTMLElement[] {
   const shown: Settings = {
     ...settings, hideDeleted: false, hideModerationNotices: false, ignorePhrases: [],
     highlightPhrases: [{ pattern: "iina", regex: false, caseSensitive: false, color: HIGHLIGHT_COLOR }],
@@ -70,7 +70,7 @@ export function demoRows(settings: Settings, mode: Mode, t: Translate): HTMLElem
   for (const line of LIVE) chat.handle(parseIrc(line)!, store);
   const kick = store.messages.find(({ login }) => login === "kickfan");
   if (kick) kick.badges = [kickBadge("Moderator", "moderator"), kickBadge("OG", "og")];
-  return store.messages.map((message, i) =>
+  return store.messages.filter(({ login }) => !logins || logins.has(login ?? "")).map((message, i) =>
     buildRow({ ...message, key: i }, { settings: shown, theme: mode, t, badges, paints, canReply: true }));
 }
 

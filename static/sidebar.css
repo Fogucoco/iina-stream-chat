@@ -292,9 +292,9 @@ button:hover { border-color: var(--muted); }
 }
 .preview .info { position: sticky; top: 0; z-index: 2; background: var(--background); }
 .preview .row { cursor: pointer; }
-/* Smaller than the chat, so that whole messages fit beside the list. */
-.bubble .preview { position: absolute; inset: 0; border-radius: 13px; zoom: 0.75; }
-.bubble .info, .bubble .demoCompose button:not(.active) { display: none; }
+.bubble .preview { position: absolute; inset: 0; border-radius: 10px; }
+/* Little space: only what shows the design. */
+.bubble .info, .bubble .time, .bubble .demoCompose button:not(.active) { display: none; }
 .bubble .row { cursor: default; }
 .demoCompose { position: sticky; bottom: 0; z-index: 2; display: flex; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--border); background: var(--background); }
 .demoInput { flex: 1; min-width: 0; overflow: hidden; padding: 3px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--control); color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
