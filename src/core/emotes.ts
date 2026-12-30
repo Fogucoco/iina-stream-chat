@@ -1,6 +1,6 @@
 // Ported from Chatterino7 (providers/bttv, providers/ffz, providers/seventv). See THIRD_PARTY.md.
 
-export type EmoteProvider = "Twitch" | "BetterTTV" | "FrankerFaceZ" | "7TV";
+export type EmoteProvider = "Twitch" | "Kick" | "BetterTTV" | "FrankerFaceZ" | "7TV";
 export type EmoteScope = "Global" | "Channel" | "Shared" | "Personal" | "";
 
 export interface ImageSet {
@@ -12,6 +12,8 @@ export interface ImageSet {
   /** CSS size, or 0 when only the image itself knows it. */
   width: number;
   height: number;
+  /** Scales an image of unknown size so that its shorter side has this many CSS pixels. */
+  fit?: number;
 }
 
 export interface Emote extends ImageSet {
@@ -54,6 +56,14 @@ export function twitchEmote(id: string, name: string): Emote {
     id, name, provider: "Twitch", scope: "", zeroWidth: false,
     srcset: urls("default"), still: urls("static"),
     animated: id.startsWith("emotesv2_"), width: 0, height: 0,
+  };
+}
+
+export function kickEmote(id: string, name: string): Emote {
+  return {
+    id, name, provider: "Kick", scope: "", zeroWidth: false,
+    srcset: [{ url: `https://files.kick.com/emotes/${encodeURIComponent(id)}/fullsize`, density: 1 }],
+    animated: true, width: 0, height: 0, fit: 28,
   };
 }
 
@@ -165,7 +175,7 @@ export function parseSeventvEmote(json: any, scope: EmoteScope): Emote | null {
 export const parseSeventvSet = (json: any, scope: EmoteScope): EmoteMap =>
   toMap(list(json?.emotes).map((emote) => parseSeventvEmote(emote, scope)));
 
-/** All emotes that a word can turn into, apart from native Twitch emotes. */
+/** All emotes that a word can turn into, apart from native ones. */
 export class EmoteStore {
   global = { ffz: new Map() as EmoteMap, bttv: new Map() as EmoteMap, seventv: new Map() as EmoteMap };
   channel = { ffz: new Map() as EmoteMap, bttv: new Map() as EmoteMap, seventv: new Map() as EmoteMap };

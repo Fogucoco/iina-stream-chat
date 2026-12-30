@@ -1,8 +1,8 @@
 // Ported from Chatterino7 (messages/MessageBuilder.cpp, providers/twitch/TwitchIrc.cpp). See THIRD_PARTY.md.
-import { twitchEmote, type Emote } from "./emotes";
+import type { Emote } from "./emotes";
 import { parseLink } from "./links";
 
-/** A native Twitch emote or GIF at a position in the message, in UTF-16 units. */
+/** A native Twitch or Kick emote, or a GIF, at a position in the message, in UTF-16 units. */
 export interface Special {
   kind: "emote" | "gif";
   start: number;
@@ -23,6 +23,7 @@ export type Word = { /** No space before this word. */ glued?: boolean } & (
 
 export interface WordContext {
   findEmote(name: string): Emote | undefined;
+  nativeEmote(id: string, name: string): Emote;
   userColor(login: string): string | undefined;
   /** Twitch's "gigantify" power-up enlarges the last native emote. */
   gigantify: boolean;
@@ -141,7 +142,7 @@ export function buildWords(text: string, specials: Special[], context: WordConte
     if (special.start < position) continue;
     pushPlain(position, special.start);
     if (special.kind === "gif") push({ type: "gif", id: special.id, text: special.name }, special.start);
-    else pushEmote(twitchEmote(special.id, special.name), special.start, context.gigantify && special === lastEmote);
+    else pushEmote(context.nativeEmote(special.id, special.name), special.start, context.gigantify && special === lastEmote);
     position = special.start + special.length;
   }
   pushPlain(position, text.length);

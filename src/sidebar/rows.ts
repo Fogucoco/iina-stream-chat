@@ -10,6 +10,12 @@ import type { Word } from "../core/words";
 const EMOJI_URL = "https://pajbot.com/static/emoji-v2/img/twitter/64/";
 const EMOTE_PLACEHOLDER_PX = 28;
 
+/** The CSS size of a loaded image whose size was not known before. */
+function loadedSize(img: HTMLImageElement, fit: number | undefined): [number, number] {
+  const scale = fit ? fit / Math.max(1, Math.min(img.naturalWidth, img.naturalHeight)) : 1;
+  return [Math.round(img.naturalWidth * scale), Math.round(img.naturalHeight * scale)];
+}
+
 export interface RowContext {
   settings: Settings;
   theme: "dark" | "light";
@@ -38,22 +44,18 @@ function image(images: ImageSet, animate: boolean, alt: string): HTMLElement {
   } else {
     // Only the file knows its size; hold a usual one until then so that the text does not jump.
     img.width = img.height = EMOTE_PLACEHOLDER_PX;
-    img.onload = () => {
-      img.removeAttribute("width");
-      img.removeAttribute("height");
-    };
+    img.onload = () => ([img.width, img.height] = loadedSize(img, images.fit));
   }
   img.srcset = srcset.map(({ url, density }) => `${url} ${density}x`).join(", ");
   if (!still || images.still) return img;
 
-  // BetterTTV has no still versions: draw the first frame once.
+  // BetterTTV and Kick have no still versions: draw the first frame once.
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = EMOTE_PLACEHOLDER_PX;
   canvas.setAttribute("role", "img");
   canvas.setAttribute("aria-label", alt);
   img.onload = () => {
-    const width = images.width || img.naturalWidth;
-    const height = images.height || img.naturalHeight;
+    const [width, height] = images.width ? [images.width, images.height] : loadedSize(img, images.fit);
     canvas.width = width * devicePixelRatio;
     canvas.height = height * devicePixelRatio;
     canvas.style.width = `${width}px`;

@@ -11,7 +11,7 @@ export interface Reply {
 }
 
 export interface Message {
-  /** Unique in this session; `id` is Twitch's and can be empty. */
+  /** Unique in this session; `id` is the platform's and can be empty. */
   key: number;
   /** Grows when something visible changes, so that the view redraws the row. */
   revision: number;
@@ -24,7 +24,7 @@ export interface Message {
   localizedName: string;
   color?: string;
   action: boolean;
-  /** Twitch badges; the view looks up third-party ones, which can load later. */
+  /** Twitch or Kick badges; the view looks up third-party ones, which can load later. */
   badges: Badge[];
   /** Subscription or announcement line above the message. */
   header: Word[];
@@ -38,8 +38,8 @@ export interface Message {
   disabled: boolean;
   /** Came from the history service rather than live. */
   recent: boolean;
-  /** Timeouts, bans, clears and deletions. */
-  moderation?: { type: "timeout" | "clear" | "deletion"; user: string; count: number };
+  /** Timeouts, bans, clears, deletions and changes of the chat mode. */
+  moderation?: { type: "timeout" | "clear" | "deletion" | "other"; user: string; count: number };
   connection?: "connected" | "disconnected";
 }
 

@@ -58,6 +58,14 @@ export class BadgeStore {
   private customVip: Badge | null = null;
   private readonly seventvById = new Map<string, Badge>();
   private readonly seventvUsers = new Map<string, string>();
+  /** Twitch ids of Kick users, known from 7TV. Other services know users only by their Twitch id. */
+  private readonly twitchIds = new Map<string, string>();
+
+  constructor(private readonly platform: "twitch" | "kick" = "twitch") {}
+
+  linkAccounts(kickId: string, twitchId: string): void {
+    this.twitchIds.set(kickId, twitchId);
+  }
 
   loadChatterino(json: any): void {
     this.users.chatterino.clear();
@@ -161,9 +169,13 @@ export class BadgeStore {
 
   /** Badges from Chatterino, FrankerFaceZ, BetterTTV and 7TV, in Chatterino's order. */
   thirdParty(userId: string): Badge[] {
+    const seventv = this.seventvById.get(this.seventvUsers.get(userId) ?? "");
+    if (this.platform === "kick") {
+      const chatterino = this.users.chatterino.get(this.twitchIds.get(userId) ?? "");
+      return [chatterino, seventv].filter((badge) => badge !== undefined);
+    }
     const chatterino = this.users.chatterino.get(userId);
     const bttv = this.users.bttv.get(userId);
-    const seventv = this.seventvById.get(this.seventvUsers.get(userId) ?? "");
     return [
       ...(chatterino ? [chatterino] : []),
       ...(this.users.ffz.get(userId) ?? []),

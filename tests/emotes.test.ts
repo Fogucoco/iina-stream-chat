@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BadgeStore, parseBadgeTag } from "../src/core/badges";
 import {
-  EmoteStore, parseBttvChannel, parseBttvEmote, parseFfzGlobal, parseSeventvEmote, parseSeventvSet, type Emote,
+  EmoteStore, parseBttvChannel, parseBttvEmote, parseFfzGlobal, parseSeventvEmote, parseSeventvSet, twitchEmote, type Emote,
 } from "../src/core/emotes";
 import { applyBttvEvent, SeventvEvents, type LiveEvents } from "../src/core/liveEmotes";
 import { PaintStore, parsePaint } from "../src/core/paints";
@@ -13,6 +13,7 @@ const fake = (name: string, zeroWidth = false) => ({ name, id: name, zeroWidth }
 const words = (text: string, emotes: Emote[] = []) =>
   buildWords(text, [], {
     findEmote: (name) => emotes.find((emote) => emote.name === name),
+    nativeEmote: twitchEmote,
     userColor: () => undefined,
     gigantify: false,
   });

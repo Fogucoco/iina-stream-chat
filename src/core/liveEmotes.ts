@@ -115,7 +115,9 @@ export class SeventvEvents {
   private entitle(object: any, added: boolean): void {
     const ref = String(object?.ref_id ?? "");
     const users = items(object?.user?.connections).filter((c) => c?.platform === this.channel.platform);
+    const twitchId = items(object?.user?.connections).find((c) => c?.platform === "TWITCH")?.id;
     for (const user of users) {
+      if (this.channel.platform === "KICK" && twitchId) this.badges.linkAccounts(String(user.id), String(twitchId));
       const id = String(user.id);
       const login = String(user.username).toLowerCase();
       if (object.kind === "BADGE") this.badges[added ? "assignSeventv" : "removeSeventv"](ref, id);

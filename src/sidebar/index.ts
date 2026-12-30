@@ -1,8 +1,9 @@
 import { unpack, type Packed } from "../core/bridge";
 import { channelFromInput, type ChannelRef } from "../core/channel";
 import { languageOf, translator, type TextKey, type Translate } from "../core/i18n";
-import { channelUrl, type ToMain, type ToPage } from "../core/protocol";
+import { channelUrl, type KickRequest, type ToMain, type ToPage } from "../core/protocol";
 import { parseSettings, type Settings } from "../core/settings";
+import { KickSession, type AskKick } from "./kickSession";
 import { buildRow } from "./rows";
 import { SettingsPanel } from "./settingsPanel";
 import { TwitchSession } from "./twitchSession";
@@ -21,11 +22,28 @@ const listen = <K extends keyof ToPage>(name: K, callback: (data: ToPage[K]) => 
 /** The page gets the appearance of IINA's window, which can differ from the one of macOS. */
 const iinaDark = matchMedia("(prefers-color-scheme: dark)");
 
+const KICK_TIMEOUT_MS = 20_000;
+const kickRequests = new Map<number, (json: unknown) => void>();
+let nextKickRequest = 1;
+
+const askKick: AskKick = (request: KickRequest) =>
+  new Promise((resolve) => {
+    const id = nextKickRequest++;
+    const finish = (json: unknown) => {
+      kickRequests.delete(id);
+      clearTimeout(timer);
+      resolve(json);
+    };
+    const timer = setTimeout(() => finish(null), KICK_TIMEOUT_MS);
+    kickRequests.set(id, finish);
+    post("kick", { id, ...request });
+  });
+
 const MACOS_THEME_INTERVAL_MS = 5000;
 
 class App {
   private macosDark: boolean | null = null;
-  private session: TwitchSession | null = null;
+  private session: TwitchSession | KickSession | null = null;
   private channel: ChannelRef | null = null;
   private playing = false;
   /** The user asked for the channel field although a channel is known. */
@@ -140,9 +158,10 @@ class App {
     if (channel?.name !== this.channel?.name || channel?.platform !== this.channel?.platform) {
       this.channel = channel;
       this.session?.close();
-      this.session = channel?.platform === "twitch"
-        ? new TwitchSession(channel.name, this.settings, this.t, () => this.view.invalidate())
-        : null;
+      const onChange = () => this.view.invalidate();
+      this.session = !channel ? null : channel.platform === "twitch"
+        ? new TwitchSession(channel.name, this.settings, this.t, onChange)
+        : new KickSession(channel.name, this.settings, this.t, onChange, askKick);
       this.view.toBottom();
       this.view.reset();
     }
@@ -159,8 +178,7 @@ class App {
     byId("change").hidden = !this.session;
     byId("main").hidden = inSettings;
     byId("empty").hidden = !showForm;
-    byId("notice").textContent = this.choosing ? "" :
-      channel?.platform === "kick" ? t("kickLater") : t(this.playing ? "notDetected" : "waiting");
+    byId("notice").textContent = this.choosing ? "" : t(this.playing ? "notDetected" : "waiting");
     byId("hint").hidden = this.settings.edgeHintSeen;
     this.view.invalidate();
   }
@@ -173,6 +191,7 @@ listen("init", ({ language, settings }) => {
   app = new App(translator(languageOf(language)), parseSettings(settings));
 });
 listen("playback", (state) => app?.playback(state));
+listen("kickAnswer", ({ id, json }) => kickRequests.get(id)?.(json));
 listen("macosTheme", ({ dark }) => app?.macosTheme(dark));
 
 const reportVisible = () => {

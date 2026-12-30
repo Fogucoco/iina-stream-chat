@@ -2,7 +2,7 @@
 
 An [IINA](https://iina.io) plugin that shows live Twitch and Kick chat in IINA's sidebar, beside the video.
 
-**Status:** Twitch chat works read-only, without a login: history, Twitch, 7TV, BetterTTV and FrankerFaceZ emotes, badges, deletions, highlights and ignored words. Kick chat and sending messages are not built yet.
+**Status:** Twitch and Kick chats work read-only, without a login: history, Twitch, 7TV, BetterTTV and FrankerFaceZ emotes, badges, deletions, highlights and ignored words. Sending messages is not built yet.
 
 ## Requirements
 

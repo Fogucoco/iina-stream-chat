@@ -2,7 +2,8 @@
 
 Parts of this plugin are ported from [Chatterino7](https://github.com/SevenTV/chatterino7), a fork of
 [Chatterino 2](https://github.com/Chatterino/chatterino2). Each such file says so at the top.
-`src/data/` and the chat samples in `tests/fixtures/twitch.json` also come from Chatterino7.
+`src/data/` and the chat samples in `tests/fixtures/twitch.json` also come from Chatterino7, and so do the badge images in
+`static/kick/`.
 
 MIT License
 

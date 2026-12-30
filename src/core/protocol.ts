@@ -5,6 +5,8 @@ export interface ToPage {
   init: { language: string; settings: string };
   playback: { playing: boolean; channel: ChannelRef | null };
   macosTheme: { dark: boolean };
+  /** The answer to `kick`, or null if the request failed. */
+  kickAnswer: { id: number; json: unknown };
 }
 
 /** Messages from the page to the main script. */
@@ -15,7 +17,13 @@ export interface ToMain {
   settings: { json: string };
   /** Asks for `macosTheme`. */
   askMacosTheme: Record<string, never>;
+  /** Kick does not let the page make these requests, so the main script does. */
+  kick: { id: number } & KickRequest;
 }
+
+export type KickRequest =
+  | { request: "connection"; clientId: string }
+  | { request: "history"; channelId: string };
 
 export function channelUrl({ platform, name }: ChannelRef): string {
   return platform === "twitch" ? `https://www.twitch.tv/${name}` : `https://kick.com/${name}`;

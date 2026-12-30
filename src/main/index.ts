@@ -1,10 +1,10 @@
 import { pack } from "../core/bridge";
 import { channelFromPlayback } from "../core/channel";
 import { languageOf, translator } from "../core/i18n";
-import type { ToMain, ToPage } from "../core/protocol";
+import type { KickRequest, ToMain, ToPage } from "../core/protocol";
 import { parseSettings } from "../core/settings";
 
-const { core, event, menu, mpv, preferences, sidebar, standaloneWindow, utils } = iina;
+const { core, event, http, menu, mpv, preferences, sidebar, standaloneWindow, utils } = iina;
 
 /** Longer than IINA's 0.24 s sidebar animation, so that hiding starts after showing has ended. */
 const PRESELECT_MS = 350;
@@ -69,6 +69,22 @@ function askMacosTheme(): void {
   standaloneWindow.onMessage("dark", ({ dark }) => post("macosTheme", { dark: Boolean(dark) }));
 }
 
+function askKick(request: KickRequest): Promise<IinaHttpResponse> {
+  const base = "https://web.kick.com/api/v1";
+  switch (request.request) {
+    case "connection":
+      return http.post(`${base}/realtime/channels/1/chat/connection`, {
+        headers: { "Content-Type": "application/json" },
+        data: {
+          client: { id: request.clientId, type: "web" },
+          capabilities: { accepted_providers: [{ provider: "pusher" }] },
+        },
+      });
+    case "history":
+      return http.get(`${base}/chat/${encodeURIComponent(request.channelId)}/history`, {});
+  }
+}
+
 function setUpSidebar(): void {
   pageReady = false;
   // loadFile clears the message listeners, so they must be added after it.
@@ -83,6 +99,12 @@ function setUpSidebar(): void {
     if (/^https?:\/\//i.test(url)) utils.open(url);
   });
   listen("askMacosTheme", askMacosTheme);
+  listen("kick", (request) => {
+    askKick(request).then(
+      (response) => post("kickAnswer", { id: request.id, json: response.data }),
+      () => post("kickAnswer", { id: request.id, json: null }),
+    );
+  });
   listen("settings", ({ json }) => {
     preferences.set("settings", json);
     preferences.sync();

@@ -1,18 +1,14 @@
 // Ported from Chatterino7 (providers/twitch/IrcMessageHandler.cpp, messages/MessageBuilder.cpp).
 // See THIRD_PARTY.md.
-import { parseBadgeTag, type BadgeStore, type TwitchBadgeRef } from "./badges";
+import { parseBadgeTag, type TwitchBadgeRef } from "./badges";
+import { Chat } from "./chat";
 import { isHexColor, randomColor } from "./color";
-import type { EmoteStore } from "./emotes";
-import { makeHighlighter, type Highlighter } from "./highlights";
-import { formatDuration, type Translate } from "./i18n";
-import { makeIgnoreRules, type IgnoreRules } from "./ignores";
+import { formatDuration } from "./i18n";
 import type { IrcMessage } from "./irc";
-import { newMessage, type Message, type MessageStore, type Reply } from "./messages";
-import type { EventHighlight, Settings } from "./settings";
-import { buildWords, parseSpecials, type Word } from "./words";
+import { newMessage, type MessageStore, type Reply } from "./messages";
+import type { EventHighlight } from "./settings";
+import { parseSpecials, type Word } from "./words";
 
-const DELETED_TEXT_LIMIT = 50;
-const MAX_KNOWN_COLORS = 5000;
 const ANONYMOUS_GIFTER = "274598607";
 /** Notices whose text from the user becomes a message of its own. */
 const TYPES_WITH_MESSAGE = new Set(["bitsbadgetier", "ritual", "announcement", "modiversary", "socialsharingbadge"]);
@@ -24,30 +20,15 @@ export function messageTime(message: IrcMessage): number {
 }
 
 /** Turns Twitch IRC messages into chat rows. */
-export class TwitchChat {
+export class TwitchChat extends Chat<IrcMessage> {
   roomId = "";
-  private readonly colors = new Map<string, string>();
-  private highlight!: Highlighter;
-  private ignores!: IgnoreRules;
-  private settings!: Settings;
 
-  constructor(
-    private readonly emotes: EmoteStore,
-    private readonly badges: BadgeStore,
-    private readonly t: Translate,
-    settings: Settings,
-  ) {
-    this.applySettings(settings);
+  idOf(message: IrcMessage): string {
+    return message.tags.get("id") ?? "";
   }
 
-  applySettings(settings: Settings): void {
-    this.settings = settings;
-    this.highlight = makeHighlighter(settings);
-    this.ignores = makeIgnoreRules(settings.ignorePhrases);
-  }
-
-  system(text: string, time = Date.now(), fields: Partial<Message> = {}): Message {
-    return newMessage({ kind: "system", time, text, words: [{ type: "text", text }], ...fields });
+  timeOf(message: IrcMessage): number {
+    return messageTime(message);
   }
 
   handle(message: IrcMessage, store: MessageStore, recent = false): void {
@@ -58,19 +39,6 @@ export class TwitchChat {
       case "CLEARCHAT": return this.clearChat(message, store, recent);
       case "CLEARMSG": return this.clearMessage(message, store, recent);
     }
-  }
-
-  /** Splits a message into words again, after more emotes have loaded. */
-  rebuildWords(message: Message): void {
-    if (message.source) message.words = this.words(message);
-  }
-
-  private words(message: Message): Word[] {
-    return buildWords(message.text, message.source!.specials, {
-      findEmote: (name) => this.emotes.find(name, message.userId),
-      userColor: (login) => this.colors.get(login),
-      gigantify: message.source!.gigantify,
-    });
   }
 
   private privmsg(irc: IrcMessage, store: MessageStore, recent: boolean): void {
@@ -157,11 +125,6 @@ export class TwitchChat {
       announcementColor: tags.get("msg-param-color"),
     });
     store.add(message);
-  }
-
-  private rememberColor(login: string, color: string): void {
-    if (this.colors.size >= MAX_KNOWN_COLORS) this.colors.delete(this.colors.keys().next().value!);
-    this.colors.set(login, color);
   }
 
   private isShared({ tags }: IrcMessage): boolean {
@@ -308,34 +271,17 @@ export class TwitchChat {
   private clearChat(irc: IrcMessage, store: MessageStore, recent: boolean): void {
     const time = messageTime(irc);
     const login = irc.params[1];
-    const countText = (text: string, count: number) => (count > 1 ? `${text} ${this.t("times", count)}` : text);
     if (!login) {
       // The history service marks the messages that a clear removed by itself.
       if (!recent) store.disableAll();
-      store.addClear(time, (count) =>
-        this.system(countText(this.t("cleared"), count), time, { recent, moderation: { type: "clear", user: "", count } }));
-      return;
+      return this.addClear(time, store, recent);
     }
     const seconds = irc.tags.get("ban-duration");
     const text = seconds ? this.t("timedOut", login, formatDuration(Number(seconds), this.t)) : this.t("banned", login);
-    store.addTimeout(login, time, (count) =>
-      this.system(countText(text, count), time, { recent, moderation: { type: "timeout", user: login, count } }));
+    this.addTimeout(login, text, time, store, recent);
   }
 
   private clearMessage(irc: IrcMessage, store: MessageStore, recent: boolean): void {
-    const id = irc.tags.get("target-msg-id") ?? "";
-    const target = store.find(id);
-    if (!target) return;
-    store.update((message) => message === target, (message) => (message.disabled = true));
-    const cut = target.text.length > DELETED_TEXT_LIMIT ? `${target.text.slice(0, DELETED_TEXT_LIMIT)}…` : target.text;
-    store.add(this.system(this.t("deleted", target.displayName, cut), messageTime(irc), {
-      recent, moderation: { type: "deletion", user: target.login, count: 1 },
-    }));
-  }
-
-  /** Whether the settings hide this message. */
-  isHidden(message: Message): boolean {
-    return (message.disabled && this.settings.hideDeleted) ||
-      (message.moderation !== undefined && this.settings.hideModerationNotices);
+    this.deleteMessage(irc.tags.get("target-msg-id") ?? "", messageTime(irc), store, recent);
   }
 }

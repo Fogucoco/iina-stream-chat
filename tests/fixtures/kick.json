@@ -1,0 +1,93 @@
+{
+  "reply": {
+    "event": "App\\Events\\ChatMessageEvent",
+    "data": "{\"id\": \"m1\", \"chatroom_id\": 5, \"content\": \"hello there\", \"type\": \"reply\", \"created_at\": \"2026-01-01T12:00:00+00:00\", \"sender\": {\"id\": 11, \"username\": \"Test_User\", \"slug\": \"test-user\", \"identity\": {\"color\": \"#55FFC7\", \"badges\": [{\"type\": \"subscriber\", \"text\": \"Subscriber\", \"count\": 2, \"sort_order\": 9}, {\"type\": \"moderator\", \"text\": \"Moderator\", \"sort_order\": 1}], \"badges_v2\": [{\"name\": \"level\", \"badge_type\": \"global\", \"image_url\": \"https://ext.cdn.kick.com/chat/badges/51.png\", \"metadata\": {\"level\": 51}, \"selected\": true, \"sort_order\": 1}, {\"name\": \"Flyby\", \"badge_type\": \"global\", \"image_url\": \"https://ext.cdn.kick.com/chat/badges/f.png\", \"selected\": false, \"sort_order\": 4}]}}, \"metadata\": {\"original_sender\": {\"id\": 12, \"username\": \"Asker\"}, \"original_message\": {\"id\": \"m0\", \"content\": \"question [emote:77:wave]\"}, \"message_ref\": \"1\"}, \"thread_parent_id\": \"m0\"}"
+  },
+  "history": {
+    "data": {
+      "messages": [
+        {
+          "id": "h2",
+          "chat_id": 5,
+          "user_id": 1,
+          "content": "an answer",
+          "type": "reply",
+          "metadata": "{\"original_sender\": {\"id\": 12, \"username\": \"Asker\"}, \"original_message\": {\"id\": \"h1\", \"content\": \"first\"}}",
+          "sender": {
+            "id": 1,
+            "username": "Test_User",
+            "slug": "test-user",
+            "identity": {
+              "color": "#55FFC7",
+              "badges": [],
+              "badges_v2": []
+            }
+          },
+          "created_at": "2026-01-01T11:02:00Z",
+          "thread_parent_id": null
+        },
+        {
+          "id": "h3",
+          "chat_id": 5,
+          "user_id": 1,
+          "content": "celebration",
+          "type": "celebration",
+          "metadata": "{}",
+          "sender": {
+            "id": 1,
+            "username": "Test_User",
+            "slug": "test-user",
+            "identity": {
+              "color": "#55FFC7",
+              "badges": [],
+              "badges_v2": []
+            }
+          },
+          "created_at": "2026-01-01T11:01:30Z",
+          "thread_parent_id": null
+        },
+        {
+          "id": "h1",
+          "chat_id": 5,
+          "user_id": 1,
+          "content": "first [emote:77:wave]",
+          "type": "message",
+          "metadata": "{\"message_ref\": \"1\"}",
+          "sender": {
+            "id": 1,
+            "username": "Asker",
+            "slug": "asker",
+            "identity": {
+              "color": "#55FFC7",
+              "badges": [],
+              "badges_v2": []
+            }
+          },
+          "created_at": "2026-01-01T11:01:00Z",
+          "thread_parent_id": null
+        }
+      ],
+      "cursor": "1",
+      "pinned_message": null
+    },
+    "message": "OK"
+  },
+  "subscriberBadges": [
+    {
+      "id": 3,
+      "months": 3,
+      "badge_image": {
+        "srcset": "",
+        "src": "https://files.kick.com/badge-3.png"
+      }
+    },
+    {
+      "id": 1,
+      "months": 1,
+      "badge_image": {
+        "srcset": "",
+        "src": "https://files.kick.com/badge-1.png"
+      }
+    }
+  ]
+}
