@@ -14,6 +14,9 @@ interface ComposerOptions {
   onFocus(): void;
 }
 
+/** When to look, after a click, whether IINA has taken the keyboard. */
+const FOCUS_CHECKS_MS = [50, 300];
+
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 /** The field for writing messages, with Tab completion, suggestions, replies and earlier messages. */
@@ -44,6 +47,14 @@ export class Composer {
     input.onfocus = () => options.onFocus();
     input.onblur = () => this.hideSuggestions();
     input.onkeydown = (event) => this.keyDown(event);
+    input.onmousedown = () => FOCUS_CHECKS_MS.forEach((ms) => setTimeout(() => this.keepKeyboard(), ms));
+    // Hidden, for example behind the settings, the field has no height to measure.
+    let width = 0;
+    new ResizeObserver(() => {
+      if (input.offsetWidth === width) return;
+      width = input.offsetWidth;
+      this.resize();
+    }).observe(input);
     // Clicks and arrow keys can move the cursor into another word.
     input.onclick = () => {
       this.completion = null;
@@ -64,7 +75,16 @@ export class Composer {
   show(shown: boolean): void {
     if (shown === this.shown) return;
     this.form.hidden = !shown;
-    if (shown) this.resize();
+  }
+
+  /**
+   * IINA takes the keyboard for its shortcuts whenever its window becomes active, also when that
+   * happens through a click into this field. Focusing the field again gives the keyboard back.
+   */
+  private keepKeyboard(): void {
+    if (document.hasFocus() || document.activeElement !== this.input) return;
+    this.input.blur();
+    this.input.focus();
   }
 
   /** Another channel: what was written for the old one must not go to the new one. */
@@ -119,6 +139,7 @@ export class Composer {
 
   private resize(): void {
     const { input } = this;
+    if (input.offsetWidth === 0) return;
     input.style.height = "auto";
     input.style.height = `${input.scrollHeight + input.offsetHeight - input.clientHeight}px`;
     const length = messageLength(input.value);
