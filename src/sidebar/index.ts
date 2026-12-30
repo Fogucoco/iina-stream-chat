@@ -25,7 +25,7 @@ let current = "";
 let received = 0;
 let receivedWhileHidden = 0;
 let ticksWhileHidden = 0;
-let hiddenSince = 0;
+let hiddenSince = Date.now();
 let pending: string[] = [];
 
 function log(text: string): void {
@@ -113,9 +113,9 @@ byId("form").addEventListener("submit", (event) => {
 });
 
 window.iina.onMessage("playback", (message: Packed) => {
-  const { url, channel } = unpack<{ url: string | null; channel: ChannelRef | null }>(message);
+  const { playing, channel } = unpack<{ playing: boolean; channel: ChannelRef | null }>(message);
   if (channel) connect(channel);
-  else if (!current) setText("channel", url ? "not found in the URL" : "nothing is playing");
+  else if (!current) setText("channel", playing ? "unknown, type it below" : "nothing is playing");
 });
 window.iina.onMessage("kick", (message: Packed) => {
   setText("kick", unpack<{ result: string }>(message).result);

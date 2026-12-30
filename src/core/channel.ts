@@ -57,3 +57,15 @@ export function channelFromInput(input: string): ChannelRef | null {
   const text = input.trim();
   return /[./]/.test(text) ? channelFromUrl(text) : makeChannel("twitch", text);
 }
+
+/**
+ * Finds the channel of the file mpv is playing. A launcher that pipes a stream into IINA
+ * (`iina-cli --stdin`) hides the channel URL, so it can pass the URL as a script option:
+ * `--mpv-script-opts=iina-stream-chat-url=https://www.twitch.tv/name`.
+ * The option outlives the piped stream, so it counts only while mpv reads from stdin.
+ */
+export function channelFromPlayback(path: string | null, scriptOpts: string | null): ChannelRef | null {
+  if (path !== "-") return path ? channelFromUrl(path) : null;
+  const url = /(?:^|,)iina-stream-chat-url=([^,]*)/.exec(scriptOpts ?? "")?.[1];
+  return url ? channelFromUrl(url) : null;
+}

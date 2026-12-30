@@ -8,10 +8,7 @@ interface IinaHttpResponse {
 
 declare const iina: {
   console: { log(message: string): void };
-  core: {
-    window: { loaded: boolean };
-    status: { url: string | null };
-  };
+  core: { window: { loaded: boolean } };
   event: { on(name: string, callback: (...args: unknown[]) => void): string };
   http: {
     post(
@@ -19,6 +16,7 @@ declare const iina: {
       options: { headers?: Record<string, string>; data?: Record<string, unknown> },
     ): Promise<IinaHttpResponse>;
   };
+  mpv: { getString(property: string): string | null };
   sidebar: {
     loadFile(path: string): void;
     show(): void;

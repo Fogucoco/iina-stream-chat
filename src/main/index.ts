@@ -1,7 +1,7 @@
 import { pack } from "../core/bridge";
-import { channelFromUrl } from "../core/channel";
+import { channelFromPlayback } from "../core/channel";
 
-const { console, core, event, http, sidebar } = iina;
+const { console, core, event, http, mpv, sidebar } = iina;
 
 /** Longer than IINA's 0.24 s sidebar animation, so that hiding starts after showing has ended. */
 const PRESELECT_MS = 350;
@@ -10,8 +10,9 @@ let pageReady = false;
 
 function sendPlayback(): void {
   if (!pageReady) return;
-  const url = core.status.url;
-  sidebar.postMessage("playback", pack({ url, channel: url ? channelFromUrl(url) : null }));
+  const path = mpv.getString("path");
+  const channel = channelFromPlayback(path, mpv.getString("script-opts"));
+  sidebar.postMessage("playback", pack({ playing: Boolean(path), channel }));
 }
 
 /** Prototype check: can the main script reach Kick's endpoint that blocks the page through CORS? */

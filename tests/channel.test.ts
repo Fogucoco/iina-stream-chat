@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { channelFromInput, channelFromUrl } from "../src/core/channel";
+import { channelFromInput, channelFromPlayback, channelFromUrl } from "../src/core/channel";
 
 const twitch = (name: string) => ({ platform: "twitch", name });
 const kick = (name: string) => ({ platform: "kick", name });
@@ -44,5 +44,24 @@ describe("channelFromInput", () => {
   it("rejects text that cannot be a channel", () => {
     expect(channelFromInput("two words")).toBeNull();
     expect(channelFromInput("")).toBeNull();
+  });
+});
+
+describe("channelFromPlayback", () => {
+  const opts = "other=1,iina-stream-chat-url=https://www.twitch.tv/some_channel,more=2";
+
+  it("uses the URL being played", () => {
+    expect(channelFromPlayback("https://kick.com/some-channel", null)).toEqual(kick("some-channel"));
+  });
+
+  it("uses the launcher's option for a piped stream", () => {
+    expect(channelFromPlayback("-", opts)).toEqual(twitch("some_channel"));
+    expect(channelFromPlayback("-", "other=1")).toBeNull();
+    expect(channelFromPlayback("-", null)).toBeNull();
+  });
+
+  it("ignores a leftover option once something else is playing", () => {
+    expect(channelFromPlayback("/Movies/film.mkv", opts)).toBeNull();
+    expect(channelFromPlayback(null, opts)).toBeNull();
   });
 });

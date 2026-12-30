@@ -20,6 +20,14 @@ npm run link    # symlinks the build into IINA's plugins folder
 
 After the first `npm run link`, restart IINA and enable the plugin in Settings > Plugins.
 
+## Piped streams
+
+The plugin reads the channel from the URL IINA is playing. If a launcher pipes the stream into IINA instead, for example from Streamlink, there is no URL to read. The launcher can pass it as an extra `iina-cli` argument:
+
+```sh
+--mpv-script-opts=iina-stream-chat-url=https://www.twitch.tv/some_channel
+```
+
 ## Credits
 
 Chat behavior follows [Chatterino](https://github.com/Chatterino/chatterino2) and [Chatterino7](https://github.com/SevenTV/chatterino7) (MIT).
