@@ -163,15 +163,9 @@ button:hover { border-color: var(--muted); }
 .item .remove { order: 1; margin-left: auto; }
 .item .error { order: 2; flex-basis: 100%; }
 .flags { display: flex; flex-wrap: wrap; gap: 0 12px; flex-basis: 100%; }
-/* Always in view, below the scrolling settings. */
-.reset {
-  position: sticky;
-  bottom: 0;
-  width: 100%;
-  margin-top: 20px;
-  padding: 6px;
-  box-shadow: 0 0 0 16px var(--background);
-}
+.reset { margin-top: 20px; }
+.reset.armed, .reset.armed:hover { border-color: #c62828; background: #c62828; color: #fff; }
+.reset:disabled { opacity: 0.6; }
 
 /* Twitch look: the same page with twitch.tv's colors, font and spacing. */
 :root[data-look="twitch"] {

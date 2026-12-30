@@ -41,6 +41,9 @@ export function hotkeyLabel(hotkey: string): string {
   return parts.map((part, i) => (i === parts.length - 1 ? part.toUpperCase() : (symbols[part] ?? part))).join("");
 }
 
+const RESET_COOLDOWN_MS = 1500;
+const RESET_WINDOW_MS = 5000;
+
 export class SettingsPanel {
   constructor(
     private readonly root: HTMLElement,
@@ -230,22 +233,24 @@ export class SettingsPanel {
     return make("div", { className: "field" }, this.t("hotkey"), make("span", {}, record, " ", clear));
   }
 
+  /** Resets on the second click. The button ignores clicks for a moment after the first one. */
   private reset(): HTMLElement {
     const button = make("button", { type: "button", className: "reset", textContent: this.t("reset") });
-    let armed = false;
+    const arm = (armed: boolean) => {
+      button.classList.toggle("armed", armed);
+      button.textContent = this.t(armed ? "resetConfirm" : "reset");
+    };
     button.onclick = () => {
-      if (!armed) {
-        armed = true;
-        button.textContent = this.t("resetConfirm");
+      if (!button.classList.contains("armed")) {
+        arm(true);
+        button.disabled = true;
+        setTimeout(() => (button.disabled = false), RESET_COOLDOWN_MS);
+        setTimeout(() => arm(false), RESET_COOLDOWN_MS + RESET_WINDOW_MS);
         return;
       }
       const settings = { ...DEFAULT_SETTINGS, edgeHintSeen: this.settings.edgeHintSeen };
       this.onChange(settings);
       this.render(settings);
-    };
-    button.onblur = () => {
-      armed = false;
-      button.textContent = this.t("reset");
     };
     return button;
   }
