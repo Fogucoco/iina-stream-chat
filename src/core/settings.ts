@@ -61,7 +61,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  look: "chatterino",
+  look: "twitch",
   theme: "system",
   fontSize: 16,
   timestampFormat: "h:mm",

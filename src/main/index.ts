@@ -51,7 +51,6 @@ function updateMenu(): void {
     if (visible) sidebar.hide();
     else sidebar.show();
   }, next ? { keyBinding: next } : {}));
-  menu.forceUpdate();
 }
 
 function setUpSidebar(): void {
@@ -71,6 +70,7 @@ function setUpSidebar(): void {
     preferences.set("settings", json);
     preferences.sync();
     updateMenu();
+    menu.forceUpdate();
   });
 
   // Without this, the first click on IINA's plugins button shows a placeholder instead of the chat.
@@ -88,5 +88,7 @@ event.on("iina.file-loaded", () => {
   sendPlayback();
   autoOpen();
 });
+// No menu.forceUpdate() here: IINA is still creating its first player while this script loads, and the
+// call would crash it. IINA builds the menu by itself afterwards.
 updateMenu();
 if (core.window.loaded) setUpSidebar();
