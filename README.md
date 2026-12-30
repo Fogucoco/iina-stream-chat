@@ -69,13 +69,15 @@ The plugin finds the channel from the URL that IINA plays. A piped stream has no
 --mpv-script-opts=iina-stream-chat-url=https://www.twitch.tv/some_channel
 ```
 
-A full example for Streamlink, with the channel in both places:
+A full example for Streamlink. Change only the first line:
 
 ```sh
+url="https://www.twitch.tv/some_channel"
+
 streamlink \
   --player /Applications/IINA.app/Contents/MacOS/iina-cli \
-  --player-args "--stdin --mpv-script-opts=iina-stream-chat-url=https://www.twitch.tv/some_channel" \
-  https://www.twitch.tv/some_channel best
+  --player-args "--stdin --mpv-script-opts=iina-stream-chat-url=$url" \
+  "$url" best
 ```
 
 </details>
