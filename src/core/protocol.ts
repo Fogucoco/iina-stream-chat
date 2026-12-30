@@ -1,13 +1,13 @@
-import type { ChannelRef } from "./channel";
+import type { ChannelRef, Platform } from "./channel";
 import type { WatchStats } from "./watchStats";
 
 /** Messages from IINA's main script to the page. They travel through `pack`. */
 export interface ToPage {
-  /** `account` is what the Keychain holds, or "{}". */
-  init: { language: string; settings: string; account: string };
+  /** `accounts` is what the Keychain holds for each platform, or "{}". */
+  init: { language: string; settings: string; accounts: Record<Platform, string> };
   /** The answer to `readAccount`. */
-  account: { json: string };
-  accountNotSaved: Record<string, never>;
+  account: { platform: Platform; json: string };
+  accountNotSaved: { platform: Platform };
   /** Seconds that the user has watched a channel, such as "twitch/name". */
   watched: { channel: string; session: number; total: number };
   /** The answer to `askStats`, `importStats` and `resetStats`. */
@@ -31,8 +31,8 @@ export interface ToMain {
   importStats: { json: string };
   /** An empty string means all channels. */
   resetStats: { channel: string };
-  saveAccount: { json: string };
-  readAccount: Record<string, never>;
+  saveAccount: { platform: Platform; json: string };
+  readAccount: { platform: Platform };
   /** Asks for `macosTheme`. */
   askMacosTheme: Record<string, never>;
   /** Kick does not let the page make these requests, so the main script does. */

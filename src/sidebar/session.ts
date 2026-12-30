@@ -1,4 +1,5 @@
 import { BadgeStore } from "../core/badges";
+import type { Platform } from "../core/channel";
 import type { Chat } from "../core/chat";
 import { EmoteStore, parseBttvGlobal, parseFfzGlobal, parseSeventvSet } from "../core/emotes";
 import type { Translate } from "../core/i18n";
@@ -37,7 +38,7 @@ export abstract class Session<Event> implements LiveEvents {
   private lastEmoteNotice?: { message: Message; change: string; actor: string; provider: string; names: string[] };
 
   constructor(
-    private readonly platform: "twitch" | "kick",
+    readonly platform: Platform,
     readonly channel: string,
     protected settings: Settings,
     protected readonly t: Translate,
@@ -83,6 +84,15 @@ export abstract class Session<Event> implements LiveEvents {
     this.droppedAt = 0;
     this.joinedAt ||= now;
   }
+
+  // With a login
+
+  /** The user logged in or out. */
+  abstract accountChanged(): void;
+  /** Sends a message, or tells the user in the chat why it could not. */
+  abstract send(text: string, replyTo: string): Promise<void>;
+  /** Loads the platform's own emotes that the user can send, once they start writing. */
+  abstract loadOwnEmotes(): Promise<void>;
 
   /** Null if the stream is off, undefined if there is no way to know. */
   abstract loadLive(): Promise<Live | null | undefined>;

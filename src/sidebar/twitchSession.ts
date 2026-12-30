@@ -3,7 +3,7 @@ import { parseBttvChannel, parseFfzChannel } from "../core/emotes";
 import type { Translate } from "../core/i18n";
 import { parseIrc, type IrcMessage } from "../core/irc";
 import { applyBttvEvent } from "../core/liveEmotes";
-import { isUnknownCommand, prepareMessage, RateLimiter } from "../core/sending";
+import { isUnknownCommand, prepareMessage, RateLimiter, TWITCH_WINDOW_MS, twitchLimits } from "../core/sending";
 import type { Settings } from "../core/settings";
 import { TwitchChat } from "../core/twitch";
 import type { TwitchAccount } from "./account";
@@ -19,7 +19,7 @@ const GAP_RATE = 10;
 const USERS_PER_REQUEST = 100;
 const BLOCKS_RETRY_MS = 30_000;
 /** Shared by all channels, as Twitch counts all messages of a user. */
-const rateLimiter = new RateLimiter();
+const rateLimiter = new RateLimiter(TWITCH_WINDOW_MS);
 
 /** Everything that belongs to one open Twitch chat. */
 export class TwitchSession extends Session<IrcMessage> {
@@ -131,7 +131,6 @@ export class TwitchSession extends Session<IrcMessage> {
 
   // With a Twitch login
 
-  /** The user logged in or out. */
   accountChanged(): void {
     const chat = this.chat as TwitchChat;
     const { user } = this.account;
@@ -194,7 +193,6 @@ export class TwitchSession extends Session<IrcMessage> {
     return stream ? { viewers: Number(stream.viewer_count) || 0, startedAt: Date.parse(stream.started_at) || 0 } : null;
   }
 
-  /** Loads the Twitch emotes that the user can send, once they start writing. */
   async loadOwnEmotes(): Promise<void> {
     const { user } = this.account;
     const { roomId } = this.chat as TwitchChat;
@@ -214,7 +212,6 @@ export class TwitchSession extends Session<IrcMessage> {
     }
   }
 
-  /** Sends a message, or tells the user in the chat why it could not. */
   async send(text: string, replyTo: string): Promise<void> {
     const { user } = this.account;
     const { roomId } = this.chat as TwitchChat;
@@ -223,7 +220,7 @@ export class TwitchSession extends Session<IrcMessage> {
     if (!message || !user) return;
     if (!roomId) return this.notice(this.t("notReady"));
     if (isUnknownCommand(message)) return this.notice(this.t("unknownCommand", message.split(" ")[0]!));
-    const limit = rateLimiter.check(privileged);
+    const limit = rateLimiter.check(twitchLimits(privileged));
     if (limit) {
       if (limit.report) this.notice(this.t(limit.problem));
       return;
@@ -246,7 +243,7 @@ export class TwitchSession extends Session<IrcMessage> {
       const result = json?.data?.[0];
       return result?.is_sent ? "" : String(result?.drop_reason?.message || this.t("notSent"));
     }
-    if (status === 401) return this.t("sendScope");
+    if (status === 401) return this.t("sendScope", "Twitch");
     if (status === 403) return this.t("sendForbidden");
     if (status === 422) return this.t("sendTooLong");
     return this.t("sendFailed", String(json?.message || `HTTP ${status}`));

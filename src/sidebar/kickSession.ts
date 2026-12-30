@@ -1,10 +1,13 @@
+import { kickEmote } from "../core/emotes";
 import type { Translate } from "../core/i18n";
 import { KickChat, kickHistory, modesOfChannel, type KickEvent } from "../core/kick";
 import { PUSHER_PING, pusherUrl, readPusher } from "../core/kickSocket";
 import type { KickRequest } from "../core/protocol";
+import { isKickCommand, KICK_WINDOW_MS, kickLimits, prepareKickMessage, RateLimiter } from "../core/sending";
 import type { Settings } from "../core/settings";
 import { fetchJson } from "./http";
 import type { Live } from "./infoLine";
+import type { KickAccount } from "./kickAccount";
 import { Session } from "./session";
 import { LiveSocket } from "./socket";
 
@@ -28,12 +31,20 @@ function randomId(): string {
 export class KickSession extends Session<KickEvent> {
   private channelId = "";
   private slug = "";
+  private ownerId = "";
+  private readonly rateLimiter = new RateLimiter(KICK_WINDOW_MS);
+  private emotesLoaded = false;
   private socket?: LiveSocket;
   private joinTimer = 0;
   private retryTimer = 0;
 
-  constructor(channel: string, settings: Settings, t: Translate, onChange: () => void, private readonly ask: AskKick) {
+  constructor(
+    channel: string, settings: Settings, t: Translate, onChange: () => void,
+    private readonly ask: AskKick, private readonly account: KickAccount,
+  ) {
     super("kick", channel, settings, t, onChange, (emotes, badges) => new KickChat(emotes, badges, t, settings));
+    // Before the history, so that it gets the right highlights.
+    this.accountChanged();
     void this.open(true);
     void this.loadGlobals();
   }
@@ -70,7 +81,8 @@ export class KickSession extends Session<KickEvent> {
     const chat = this.chat as KickChat;
     chat.modes = modesOfChannel(info.chatroom);
     chat.loadSubscriberBadges(info.subscriber_badges);
-    if (info.user_id) void this.loadSeventv(String(info.user_id));
+    this.ownerId = String(info.user_id ?? "");
+    if (this.ownerId) void this.loadSeventv(this.ownerId);
     void this.loadHistory();
 
     const answer = await this.ask({ request: "connection", clientId: randomId() });
@@ -114,5 +126,58 @@ export class KickSession extends Session<KickEvent> {
     const json = await this.ask({ request: "history", channelId: this.channelId });
     if (!json) throw new Error("no history");
     return kickHistory(json).filter(({ time }) => time >= after);
+  }
+
+  // With a Kick login
+
+  accountChanged(): void {
+    const chat = this.chat as KickChat;
+    const { user } = this.account;
+    chat.privileged = false;
+    chat.setSelf({ id: user?.id ?? "", login: user?.login ?? "" });
+  }
+
+  /** Only the emotes that everybody has, as in Chatterino7: Kick does not tell which others the user can send. */
+  async loadOwnEmotes(): Promise<void> {
+    if (this.emotesLoaded) return;
+    this.emotesLoaded = true;
+    try {
+      const sets = await fetchJson("https://kick.com/emotes/kick");
+      const emotes = (Array.isArray(sets) ? sets : [])
+        .filter((set) => !set?.user_id)
+        .flatMap((set) => (Array.isArray(set?.emotes) ? set.emotes : []))
+        .filter((emote) => emote?.id && emote.name && !emote.subscribers_only)
+        .map((emote) => kickEmote(String(emote.id), String(emote.name)));
+      this.emotes.nativeSets = emotes.length > 0 ? [{ title: "Kick", personal: false, emotes }] : [];
+    } catch {
+      this.emotesLoaded = false;
+    }
+  }
+
+  async send(text: string, replyTo: string): Promise<void> {
+    const { user } = this.account;
+    const chat = this.chat as KickChat;
+    const native = new Map(this.emotes.nativeSets.flatMap(({ emotes }) => emotes.map((emote) => [emote.name, emote] as const)));
+    const message = prepareKickMessage(text, native);
+    if (!message || !user) return;
+    if (!this.ownerId) return this.notice(this.t("notReady"));
+    if (isKickCommand(message)) return this.notice(this.t("unknownCommand", message.split(" ")[0]!));
+    const limit = this.rateLimiter.check(kickLimits(chat.privileged || user.id === this.ownerId, Boolean(chat.modes?.slow)));
+    if (limit) {
+      if (limit.report) this.notice(this.t(limit.problem));
+      return;
+    }
+    let problem: string;
+    try {
+      const { status, json } = await this.account.api("chat", {
+        type: "user", broadcaster_user_id: Number(this.ownerId), content: message, ...(replyTo && { reply_to_message_id: replyTo }),
+      });
+      if (status === 200) problem = json?.data?.is_sent ? "" : this.t("notSent");
+      else if (status === 401) problem = this.t("sendScope", "Kick");
+      else problem = this.t("sendFailed", String(json?.message || `HTTP ${status}`));
+    } catch (error) {
+      problem = this.t("sendFailed", String(error));
+    }
+    if (problem && !this.closed) this.notice(problem);
   }
 }

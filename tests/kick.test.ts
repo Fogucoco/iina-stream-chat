@@ -177,3 +177,33 @@ describe("Kick socket", () => {
     }
   });
 });
+
+describe("with a Kick login", () => {
+  const badges = (type: string) => ({ sender: { id: 9, username: "Me", identity: { color: "", badges: [{ type }], badges_v2: [] } } });
+
+  it("knows the user's own messages and their role", () => {
+    const { chat, send } = setUp();
+    const own = message("1", "Me", "hi", badges("vip"));
+    const event = kickEvent({ event: CHAT, data: JSON.stringify(own) });
+    expect(chat.isOwn(event)).toBe(false);
+    chat.setSelf({ id: "9", login: "me" });
+    expect(chat.isOwn(event)).toBe(true);
+    send(CHAT, own);
+    expect(chat.privileged).toBe(true);
+    send(CHAT, message("2", "Me", "hi", badges("subscriber")));
+    expect(chat.privileged).toBe(false);
+    expect(chat.recentChatters()).toEqual([{ login: "me", name: "Me" }]);
+  });
+
+  it("highlights answers in the user's threads", () => {
+    const { chat, store, send } = setUp();
+    chat.setSelf({ id: "9", login: "me" });
+    const reply = (id: string, from: string, parent: string, to: string) => send(CHAT, message(id, from, "text", {
+      type: "reply", metadata: { original_message: { id: parent, content: "x" }, original_sender: { username: to } },
+    }));
+    reply("2", "Bob", "1", "Ann");
+    reply("3", "Bob", "1", "Me");
+    reply("4", "Ann", "3", "Bob");
+    expect(store.messages.map(({ highlight }) => Boolean(highlight))).toEqual([false, true, true]);
+  });
+});

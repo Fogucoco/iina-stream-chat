@@ -1,5 +1,5 @@
 import { pack } from "../core/bridge";
-import { channelFromPlayback } from "../core/channel";
+import { channelFromPlayback, type Platform } from "../core/channel";
 import { languageOf, translator } from "../core/i18n";
 import { channelId, type KickRequest, type ToMain, type ToPage } from "../core/protocol";
 import { parseSettings } from "../core/settings";
@@ -30,8 +30,8 @@ const listen = <K extends keyof ToMain>(name: K, callback: (data: ToMain[K]) => 
 
 const savedSettings = () => String(preferences.get("settings") ?? "{}");
 
-/** The Twitch login is kept only in the macOS Keychain, never in the plugin's preferences. */
-const savedAccount = () => utils.keychainRead("twitch", "account") || "{}";
+/** The logins are kept only in the macOS Keychain, never in the plugin's preferences. */
+const savedAccount = (platform: Platform) => utils.keychainRead(platform, "account") || "{}";
 
 function playback(): ToPage["playback"] {
   const path = mpv.getString("path");
@@ -134,7 +134,7 @@ function setUpSidebar(): void {
   sidebar.loadFile("sidebar.html");
   listen("ready", () => {
     pageReady = true;
-    post("init", { language, settings: savedSettings(), account: savedAccount() });
+    post("init", { language, settings: savedSettings(), accounts: { twitch: savedAccount("twitch"), kick: savedAccount("kick") } });
     sendPlayback();
   });
   listen("visible", (data) => {
@@ -150,10 +150,10 @@ function setUpSidebar(): void {
     if (/^https?:\/\//i.test(url)) utils.open(url);
   });
   listen("askMacosTheme", askMacosTheme);
-  listen("saveAccount", ({ json }) => {
-    if (!utils.keychainWrite("twitch", "account", json)) post("accountNotSaved", {});
+  listen("saveAccount", ({ platform, json }) => {
+    if (!utils.keychainWrite(platform, "account", json)) post("accountNotSaved", { platform });
   });
-  listen("readAccount", () => post("account", { json: savedAccount() }));
+  listen("readAccount", ({ platform }) => post("account", { platform, json: savedAccount(platform) }));
   listen("kick", (request) => {
     askKick(request).then(
       (response) => post("kickAnswer", { id: request.id, json: response.data }),

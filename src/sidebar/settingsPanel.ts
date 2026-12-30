@@ -50,8 +50,8 @@ export class SettingsPanel {
     private readonly t: Translate,
     private settings: Settings,
     private readonly onChange: Change,
-    /** Shown first; it draws itself. */
-    private readonly account: HTMLElement,
+    /** Shown first; they draw themselves. */
+    private readonly accounts: HTMLElement[],
     private readonly editTheme: () => void,
     private readonly watchTime: WatchTimeOptions,
   ) {}
@@ -69,7 +69,7 @@ export class SettingsPanel {
     const section = (title: TextKey, ...rows: Node[]) => make("section", {}, make("h2", { textContent: t(title) }), ...rows);
 
     this.root.replaceChildren(
-      this.account,
+      ...this.accounts,
       section("appearance",
         ...this.themes(),
         this.number("fontSize", "chatFontSize"),

@@ -10,7 +10,7 @@ const VALIDATE_MS = 60 * 60 * 1000;
 /** How long another IINA window may need to store the tokens that it has just renewed. */
 const OTHER_WINDOW_MS = 2000;
 
-/** What the Keychain holds. Twitch renews both tokens at once. */
+/** What the Keychain holds. Twitch and Kick renew both tokens at once. */
 export interface SavedAccount {
   access: string;
   refresh: string;
@@ -22,15 +22,16 @@ export interface SavedAccount {
 export type LoginState =
   | { step: "out"; problem?: TextKey }
   | { step: "starting" }
-  | { step: "waiting"; code: string; url: string }
+  /** The user confirms the login on the page at `url`. Only Twitch has a code to compare. */
+  | { step: "waiting"; code?: string; url: string; problem?: TextKey }
   | { step: "in"; name: string };
 
-export interface HelixAnswer {
+export interface ApiAnswer {
   status: number;
   json: any;
 }
 
-interface AccountOptions {
+export interface AccountOptions {
   /** Stores the account in the Keychain; "{}" removes it. */
   save(json: string): void;
   /** Reads the Keychain again: another IINA window may have changed it. Fails if there is no answer. */
@@ -53,7 +54,7 @@ function parseSaved(json: string): SavedAccount | null {
   }
 }
 
-async function ask(url: string, init: RequestInit): Promise<HelixAnswer> {
+export async function ask(url: string, init: RequestInit): Promise<ApiAnswer> {
   const response = await fetch(url, { ...init, credentials: "omit", signal: AbortSignal.timeout(TIMEOUT_MS) });
   return { status: response.status, json: await response.json().catch(() => null) };
 }
@@ -61,18 +62,18 @@ async function ask(url: string, init: RequestInit): Promise<HelixAnswer> {
 const post = (path: string, fields: Record<string, string>) =>
   ask(`https://id.twitch.tv/oauth2/${path}`, { method: "POST", body: new URLSearchParams({ client_id: CLIENT_ID, ...fields }) });
 
-/** The Twitch login: gets, keeps and renews the tokens, and makes requests with them. */
-export class TwitchAccount {
+/** What the Twitch and the Kick login have in common: they keep and renew the tokens, and make requests with them. */
+export abstract class Account<Saved extends SavedAccount = SavedAccount> {
   state: LoginState;
-  private saved: SavedAccount | null;
+  protected saved: Saved | null;
   /** Grows when a login is started or cancelled, which ends the older ones. */
-  private attempt = 0;
+  protected attempt = 0;
   private renewing: Promise<boolean> | null = null;
   /** The Keychain did not take the login, so only this page knows it. */
   onlyInMemory = false;
 
-  constructor(json: string, private readonly options: AccountOptions) {
-    this.saved = parseSaved(json);
+  constructor(json: string, protected readonly options: AccountOptions) {
+    this.saved = parseSaved(json) as Saved | null;
     this.state = this.stateNow();
     void this.validate();
     // Twitch requires apps to check a login every hour.
@@ -83,21 +84,101 @@ export class TwitchAccount {
     return this.saved;
   }
 
+  /** Checks the login, and renews it if necessary. Must not fail. */
+  protected abstract validate(): Promise<void>;
+  protected abstract headers(access: string): Record<string, string>;
+  protected abstract requestRenewal(saved: Saved): Promise<ApiAnswer>;
+  protected abstract revoke(saved: Saved): Promise<unknown>;
+
+  /** What stays in the Keychain without a login. */
+  protected loggedOut(): object {
+    return {};
+  }
+
   private stateNow(problem?: TextKey): LoginState {
     return this.saved ? { step: "in", name: this.saved.name } : { step: "out", problem };
   }
 
-  private setState(state: LoginState, user = false): void {
+  protected setState(state: LoginState, user = false): void {
     this.state = state;
     this.options.onChange({ user });
   }
 
-  private use(saved: SavedAccount | null, problem?: TextKey): void {
+  protected use(saved: Saved | null, problem?: TextKey): void {
     const changed = saved?.id !== this.saved?.id;
     this.saved = saved;
     if (changed) this.setState(this.stateNow(problem), true);
   }
 
+  cancel(): void {
+    this.attempt++;
+    this.setState(this.stateNow());
+  }
+
+  logout(): void {
+    this.attempt++;
+    const { saved } = this;
+    if (saved) this.revoke(saved).catch(() => {});
+    this.options.save(JSON.stringify(this.loggedOut()));
+    this.use(null);
+  }
+
+  // Tokens
+
+  /** Replaces a token that was refused. Returns whether there is a working login now. */
+  protected renew(refused: string): Promise<boolean> {
+    this.renewing ??= this.renewOnce(refused).finally(() => (this.renewing = null));
+    return this.renewing;
+  }
+
+  private async stored(): Promise<Saved | null> {
+    return this.onlyInMemory ? this.saved : (parseSaved(await this.options.read()) as Saved | null);
+  }
+
+  private async renewOnce(refused: string): Promise<boolean> {
+    if (this.saved && this.saved.access !== refused) return true;
+    const stored = await this.stored();
+    if (!stored || stored.access !== refused) {
+      this.use(stored);
+      return stored !== null;
+    }
+    const { status, json } = await this.requestRenewal(stored);
+    if (status === 200 && json?.access_token) {
+      const saved = { ...stored, access: String(json.access_token), refresh: String(json.refresh_token || stored.refresh) };
+      // A logout while the request was running must win.
+      if (!this.saved) return false;
+      this.options.save(JSON.stringify(saved));
+      this.use(saved);
+      return true;
+    }
+    if (status !== 400 && status !== 401) throw new Error(`HTTP ${status}`);
+
+    await wait(OTHER_WINDOW_MS);
+    const other = await this.stored();
+    if (other && other.access !== refused) {
+      this.use(other);
+      return true;
+    }
+    if (!this.saved) return false;
+    this.options.save(JSON.stringify(this.loggedOut()));
+    this.use(null, "loginExpired");
+    this.options.onExpired();
+    return false;
+  }
+
+  /** Makes a request as the user. Fails only without a network. */
+  protected async call(url: string, body?: object): Promise<ApiAnswer> {
+    for (let attempt = 0; ; attempt++) {
+      const { saved } = this;
+      if (!saved) return { status: 401, json: null };
+      const headers = { ...this.headers(saved.access), ...(body && { "Content-Type": "application/json" }) };
+      const answer = await ask(url, { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body) });
+      if (answer.status !== 401 || attempt > 0 || !(await this.renew(saved.access))) return answer;
+    }
+  }
+}
+
+export class TwitchAccount extends Account {
   // Login
 
   /** Twitch's device flow: the user confirms a code in the browser, and the page asks until that is done. */
@@ -152,26 +233,19 @@ export class TwitchAccount {
     };
   }
 
-  cancel(): void {
-    this.attempt++;
-    this.setState(this.stateNow());
-  }
-
-  logout(): void {
-    this.attempt++;
-    const { saved } = this;
-    if (saved) post("revoke", { token: saved.access }).catch(() => {});
-    this.options.save("{}");
-    this.use(null);
-  }
-
-  // Tokens
-
-  private headers(access: string): Record<string, string> {
+  protected headers(access: string): Record<string, string> {
     return { "Client-Id": CLIENT_ID, Authorization: `Bearer ${access}` };
   }
 
-  private async validate(): Promise<void> {
+  protected requestRenewal({ refresh }: SavedAccount): Promise<ApiAnswer> {
+    return post("token", { grant_type: "refresh_token", refresh_token: refresh });
+  }
+
+  protected revoke({ access }: SavedAccount): Promise<unknown> {
+    return post("revoke", { token: access });
+  }
+
+  protected async validate(): Promise<void> {
     const { saved } = this;
     if (!saved) return;
     try {
@@ -182,58 +256,11 @@ export class TwitchAccount {
     }
   }
 
-  /** Replaces a token that Twitch refused. Returns whether there is a working login now. */
-  private renew(refused: string): Promise<boolean> {
-    this.renewing ??= this.renewOnce(refused).finally(() => (this.renewing = null));
-    return this.renewing;
-  }
-
-  private async stored(): Promise<SavedAccount | null> {
-    return this.onlyInMemory ? this.saved : parseSaved(await this.options.read());
-  }
-
-  private async renewOnce(refused: string): Promise<boolean> {
-    if (this.saved && this.saved.access !== refused) return true;
-    const stored = await this.stored();
-    if (!stored || stored.access !== refused) {
-      this.use(stored);
-      return stored !== null;
-    }
-    const { status, json } = await post("token", { grant_type: "refresh_token", refresh_token: stored.refresh });
-    if (status === 200 && json?.access_token) {
-      const saved = { ...stored, access: String(json.access_token), refresh: String(json.refresh_token || stored.refresh) };
-      // A logout while the request was running must win.
-      if (!this.saved) return false;
-      this.options.save(JSON.stringify(saved));
-      this.use(saved);
-      return true;
-    }
-    if (status !== 400 && status !== 401) throw new Error(`HTTP ${status}`);
-
-    await wait(OTHER_WINDOW_MS);
-    const other = await this.stored();
-    if (other && other.access !== refused) {
-      this.use(other);
-      return true;
-    }
-    if (!this.saved) return false;
-    this.options.save("{}");
-    this.use(null, "loginExpired");
-    this.options.onExpired();
-    return false;
-  }
-
   /** Calls the Twitch API as the user. Fails only without a network. */
-  async helix(path: string, query: Record<string, string | string[]>, body?: object): Promise<HelixAnswer> {
+  async helix(path: string, query: Record<string, string | string[]>, body?: object): Promise<ApiAnswer> {
     const search = new URLSearchParams(Object.entries(query).flatMap(([key, value]) => [value].flat().map((one) => [key, one]))).toString();
     const url = `https://api.twitch.tv/helix/${path}${search ? `?${search}` : ""}`;
-    for (let attempt = 0; ; attempt++) {
-      const { saved } = this;
-      if (!saved) return { status: 401, json: null };
-      const headers = { ...this.headers(saved.access), ...(body && { "Content-Type": "application/json" }) };
-      const answer = await ask(url, { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body) });
-      if (answer.status !== 401 || attempt > 0 || !(await this.renew(saved.access))) return answer;
-    }
+    return this.call(url, body);
   }
 
   /** Loads all pages of a list. */

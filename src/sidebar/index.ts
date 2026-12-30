@@ -1,16 +1,17 @@
 import { unpack, type Packed } from "../core/bridge";
-import { channelFromInput, type ChannelRef } from "../core/channel";
+import { channelFromInput, type ChannelRef, type Platform } from "../core/channel";
 import { emoteGroups } from "../core/emoteGroups";
 import { languageOf, translator, type Language, type TextKey, type Translate } from "../core/i18n";
 import { channelId, channelUrl, type KickRequest, type ToMain, type ToPage } from "../core/protocol";
 import { parseSettings, type Settings } from "../core/settings";
 import { brightnessOf, colorsFor, DEFAULT_THEME, findTheme, type Theme, type ThemeColors } from "../core/themes";
-import { TwitchAccount } from "./account";
-import { AccountPanel } from "./accountPanel";
+import { TwitchAccount, type AccountOptions } from "./account";
+import { KickPanel, TwitchPanel } from "./accountPanel";
 import { Composer } from "./composer";
 import { EmoteMenu } from "./emoteMenu";
 import { InfoLine } from "./infoLine";
 import { keepKeyboardInFields } from "./keyboard";
+import { KickAccount } from "./kickAccount";
 import { KickSession, type AskKick } from "./kickSession";
 import { buildRow } from "./rows";
 import { SettingsPanel } from "./settingsPanel";
@@ -50,13 +51,13 @@ const askKick: AskKick = (request: KickRequest) =>
   });
 
 const KEYCHAIN_TIMEOUT_MS = 5000;
-let accountRead: ((json: string) => void) | null = null;
+const accountReads: Partial<Record<Platform, (json: string) => void>> = {};
 
-const readAccount = () =>
+const readAccount = (platform: Platform) =>
   new Promise<string>((resolve, reject) => {
-    accountRead = resolve;
+    accountReads[platform] = resolve;
     setTimeout(() => reject(new Error("no answer")), KEYCHAIN_TIMEOUT_MS);
-    post("readAccount", {});
+    post("readAccount", { platform });
   });
 
 const MACOS_THEME_INTERVAL_MS = 5000;
@@ -75,31 +76,39 @@ class App {
   private readonly panel: SettingsPanel;
   private readonly themePanel: ThemePanel;
   private readonly statsPanel: StatsPanel;
-  private readonly account: TwitchAccount;
-  private readonly accountPanel: AccountPanel;
+  private readonly accounts: { twitch: TwitchAccount; kick: KickAccount };
+  private readonly accountPanels: { twitch: TwitchPanel; kick: KickPanel };
   private readonly composer: Composer;
   private readonly emoteMenu: EmoteMenu;
   private readonly info: InfoLine;
   private liveTimer = 0;
 
-  constructor(private readonly t: Translate, private settings: Settings, account: string, language: Language) {
+  constructor(private readonly t: Translate, private settings: Settings, accounts: Record<Platform, string>, language: Language) {
     const openUrl = (url: string) => post("openUrl", { url });
-    this.account = new TwitchAccount(account, {
-      save: (json) => post("saveAccount", { json }),
-      read: readAccount,
+    const accountOptions = (platform: Platform, name: string): AccountOptions => ({
+      save: (json) => post("saveAccount", { platform, json }),
+      read: () => readAccount(platform),
       openUrl,
-      onChange: ({ user }) => this.accountChanged(user),
-      onExpired: () => this.session?.notice(t("loginExpired")),
+      onChange: ({ user }) => this.accountChanged(platform, user),
+      onExpired: () => this.session?.notice(t("loginExpired", name)),
     });
-    this.accountPanel = new AccountPanel(t, this.account, openUrl);
+    this.accounts = {
+      twitch: new TwitchAccount(accounts.twitch, accountOptions("twitch", "Twitch")),
+      kick: new KickAccount(accounts.kick, accountOptions("kick", "Kick")),
+    };
+    this.accountPanels = {
+      twitch: new TwitchPanel(t, this.accounts.twitch, openUrl),
+      kick: new KickPanel(t, this.accounts.kick, openUrl),
+    };
+    for (const panel of Object.values(this.accountPanels)) panel.update();
     this.composer = new Composer(t, {
-      send: (text, replyTo) => void this.twitch?.send(text, replyTo),
-      emotes: () => this.session?.emotes.usable(this.account.user?.id ?? "") ?? new Map(),
+      send: (text, replyTo) => void this.session?.send(text, replyTo),
+      emotes: () => this.session?.emotes.usable(this.user?.id ?? "") ?? new Map(),
       chatters: () => this.chatters(),
       onFocus: () => this.loadOwnEmotes(),
     });
     this.emoteMenu = new EmoteMenu(t, {
-      groups: (tab, search) => (this.session ? emoteGroups(this.session.emotes, tab, search, this.account.user?.id ?? "") : []),
+      groups: (tab, search) => (this.session ? emoteGroups(this.session.emotes, tab, search, this.user?.id ?? "") : []),
       choose: (name) => this.composer.insertWord(name),
       onOpen: () => this.loadOwnEmotes(),
     });
@@ -111,7 +120,7 @@ class App {
       (message) => buildRow(message, { settings: this.settings, theme: brightnessOf(this.colors), t, ...this.rowContext() }),
       (following) => (byId("jump").hidden = following),
     );
-    this.panel = new SettingsPanel(byId("settings"), t, settings, (next) => this.changeSettings(next), this.accountPanel.element,
+    this.panel = new SettingsPanel(byId("settings"), t, settings, (next) => this.changeSettings(next), Object.values(this.accountPanels).map(({ element }) => element),
       () => this.themePanel.open(), {
         open: () => {
           this.statsPanel.open();
@@ -154,8 +163,13 @@ class App {
     return this.session instanceof TwitchSession ? this.session : null;
   }
 
+  /** The user of the platform whose chat is open. */
+  private get user() {
+    return this.session ? this.accounts[this.session.platform].user : null;
+  }
+
   private get canWrite(): boolean {
-    return this.twitch !== null && this.account.user !== null;
+    return this.user !== null;
   }
 
   /** People to mention; the channel's owner is always among them, as in Chatterino. */
@@ -166,7 +180,7 @@ class App {
   }
 
   private loadOwnEmotes(): void {
-    void this.twitch?.loadOwnEmotes().then(() => this.emoteMenu.refresh());
+    void this.session?.loadOwnEmotes().then(() => this.emoteMenu.refresh());
   }
 
   /** Asks for viewers and duration, now and then regularly while the page is visible. */
@@ -179,7 +193,7 @@ class App {
       const live = await session.loadLive();
       if (session !== this.session) return;
       // Right after opening, the channel's id is not known yet.
-      if (live === undefined && (session !== this.twitch || this.account.user)) delay = LIVE_RETRY_MS;
+      if (live === undefined && (session !== this.twitch || this.user)) delay = LIVE_RETRY_MS;
       this.info.live = live ?? null;
     } catch {
       // Keep the last numbers until the next try.
@@ -200,18 +214,18 @@ class App {
     this.statsPanel.setStats(stats);
   }
 
-  private accountChanged(user: boolean): void {
-    this.accountPanel.update();
-    if (!user) return;
-    this.twitch?.accountChanged();
+  private accountChanged(platform: Platform, user: boolean): void {
+    this.accountPanels[platform].update();
+    if (!user || this.session?.platform !== platform) return;
+    this.session.accountChanged();
     this.composer.clear();
     this.view.reset();
     this.update();
     void this.updateLive();
   }
 
-  accountNotSaved(): void {
-    this.account.onlyInMemory = true;
+  accountNotSaved(platform: Platform): void {
+    this.accounts[platform].onlyInMemory = true;
     this.session?.notice(this.t("accountNotSaved"));
   }
 
@@ -319,8 +333,8 @@ class App {
       this.session?.close();
       const onChange = () => this.view.invalidate();
       this.session = !channel ? null : channel.platform === "twitch"
-        ? new TwitchSession(channel.name, this.settings, this.t, onChange, this.account)
-        : new KickSession(channel.name, this.settings, this.t, onChange, askKick);
+        ? new TwitchSession(channel.name, this.settings, this.t, onChange, this.accounts.twitch)
+        : new KickSession(channel.name, this.settings, this.t, onChange, askKick, this.accounts.kick);
       this.composer.clear();
       this.emoteMenu.close();
       this.info.live = this.info.watched = null;
@@ -352,15 +366,15 @@ class App {
 }
 
 let app: App | null = null;
-listen("init", ({ language, settings, account }) => {
+listen("init", ({ language, settings, accounts }) => {
   if (app) return;
   document.documentElement.lang = languageOf(language);
-  app = new App(translator(languageOf(language)), parseSettings(settings), account, languageOf(language));
+  app = new App(translator(languageOf(language)), parseSettings(settings), accounts, languageOf(language));
 });
 listen("playback", (state) => app?.playback(state));
 listen("kickAnswer", ({ id, json }) => kickRequests.get(id)?.(json));
-listen("account", ({ json }) => accountRead?.(json));
-listen("accountNotSaved", () => app?.accountNotSaved());
+listen("account", ({ platform, json }) => accountReads[platform]?.(json));
+listen("accountNotSaved", ({ platform }) => app?.accountNotSaved(platform));
 listen("watched", (state) => app?.watched(state));
 listen("stats", (stats) => app?.stats(stats));
 listen("macosTheme", ({ dark }) => app?.macosTheme(dark));

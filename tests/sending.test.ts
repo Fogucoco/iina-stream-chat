@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { completeWord, suggest, wordAt } from "../src/core/completion";
-import { twitchEmote, type EmoteMap } from "../src/core/emotes";
-import { isUnknownCommand, messageLength, prepareMessage, RateLimiter } from "../src/core/sending";
+import { kickEmote, twitchEmote, type EmoteMap } from "../src/core/emotes";
+import { isUnknownCommand, messageLength, prepareMessage, RateLimiter, twitchLimits, TWITCH_WINDOW_MS, isKickCommand, KICK_WINDOW_MS, kickLimits, prepareKickMessage } from "../src/core/sending";
 
 describe("messages to send", () => {
   it("tidies up spaces", () => {
@@ -26,15 +26,37 @@ describe("messages to send", () => {
   });
 
   it("limits the rate and repeats the warning only after 30 s", () => {
-    const limiter = new RateLimiter();
-    expect(limiter.check(false, 0)).toBeNull();
-    expect(limiter.check(false, 1000)).toEqual({ problem: "tooFast", report: true });
-    expect(limiter.check(false, 1050)).toEqual({ problem: "tooFast", report: false });
-    expect(limiter.check(true, 1050)).toBeNull();
-    for (let i = 2; i < 19; i++) expect(limiter.check(false, i * 1200)).toBeNull();
-    expect(limiter.check(false, 23_000)).toEqual({ problem: "tooMany", report: true });
-    expect(limiter.check(true, 23_000)).toBeNull();
-    expect(limiter.check(false, 60_000)).toBeNull();
+    const limiter = new RateLimiter(TWITCH_WINDOW_MS);
+    expect(limiter.check(twitchLimits(false), 0)).toBeNull();
+    expect(limiter.check(twitchLimits(false), 1000)).toEqual({ problem: "tooFast", report: true });
+    expect(limiter.check(twitchLimits(false), 1050)).toEqual({ problem: "tooFast", report: false });
+    expect(limiter.check(twitchLimits(true), 1050)).toBeNull();
+    for (let i = 2; i < 19; i++) expect(limiter.check(twitchLimits(false), i * 1200)).toBeNull();
+    expect(limiter.check(twitchLimits(false), 23_000)).toEqual({ problem: "tooMany", report: true });
+    expect(limiter.check(twitchLimits(true), 23_000)).toBeNull();
+    expect(limiter.check(twitchLimits(false), 60_000)).toBeNull();
+  });
+});
+
+describe("messages to Kick", () => {
+  it("adds the ids of Kick's emotes", () => {
+    const emotes: EmoteMap = new Map([["KEKW", kickEmote("37226", "KEKW")]]);
+    expect(prepareKickMessage("  hi KEKW \n KEKWait KEKW", emotes)).toBe("hi [emote:37226:KEKW] KEKWait [emote:37226:KEKW]");
+    expect(prepareKickMessage(" \n ", emotes)).toBe("");
+  });
+
+  it("does not send commands as text", () => {
+    expect(isKickCommand("/ban x")).toBe(true);
+    for (const text of [".hello", "/", "/ hi", "// hi", "hi /ban"]) expect(isKickCommand(text)).toBe(false);
+  });
+
+  it("limits the rate", () => {
+    const limiter = new RateLimiter(KICK_WINDOW_MS);
+    for (let i = 0; i < 5; i++) expect(limiter.check(kickLimits(false, false), i * 200)).toBeNull();
+    expect(limiter.check(kickLimits(false, false), 1000)?.problem).toBe("tooMany");
+    expect(limiter.check(kickLimits(true, false), 1000)).toBeNull();
+    expect(limiter.check(kickLimits(false, true), 1400)?.problem).toBe("tooFast");
+    expect(limiter.check(kickLimits(false, false), 7000)).toBeNull();
   });
 });
 

@@ -32,7 +32,7 @@ export function confirmButton(label: string, question: string, act: () => void):
 const COPIED_MS = 1500;
 
 /** Copies all text of a field. The page has no access to the newer clipboard API everywhere. */
-export function copyButton(field: HTMLTextAreaElement, label: string, done: string): HTMLButtonElement {
+export function copyButton(field: HTMLTextAreaElement | HTMLInputElement, label: string, done: string): HTMLButtonElement {
   const button = make("button", { type: "button", textContent: label });
   button.onclick = () => {
     field.select();

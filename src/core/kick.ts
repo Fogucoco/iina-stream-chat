@@ -30,7 +30,11 @@ const BADGE_TITLES: Record<string, string> = {
 };
 /** Numbers of gifted subscriptions that have their own badge. */
 const GIFT_STEPS = [1, 5, 10, 25, ...Array.from({ length: 20 }, (_, i) => (i + 1) * 50), 2000, 3000, 4000, 5000];
+/** Roles with looser limits for sending. */
+const FAST_SENDERS = new Set(["moderator", "vip", "broadcaster"]);
 const EMOTE = /\[emote:(\d+):([^\]]*)\]/g;
+
+const MAX_THREADS = 5000;
 
 const items = (value: any): any[] => (Array.isArray(value) ? value : []);
 const simplify = (text: any) => String(text ?? "").replace(/\s+/g, " ").trim();
@@ -111,6 +115,12 @@ function remoteBadge(title: string, url: string): Badge {
 export class KickChat extends Chat<KickEvent> {
   protected override readonly nativeEmote = kickEmote;
   modes: KickModes | null = null;
+  /** The logged-in user may send faster here; known from the badges of their messages. */
+  privileged = false;
+  /** Reply threads that the logged-in user takes part in, by the id of their first message. */
+  private readonly ownThreads = new Set<string>();
+  /** The first message of the thread that each reply belongs to. */
+  private readonly threadOf = new Map<string, string>();
   private subscriberBadges: { months: number; url: string }[] = [];
 
   idOf({ name, data }: KickEvent): string {
@@ -119,6 +129,10 @@ export class KickChat extends Chat<KickEvent> {
 
   timeOf(event: KickEvent): number {
     return event.time;
+  }
+
+  override isOwn({ name, data }: KickEvent): boolean {
+    return name === "ChatMessageEvent" && this.self.id !== "" && String(data.sender?.id) === this.self.id;
   }
 
   loadSubscriberBadges(json: any): void {
@@ -173,6 +187,8 @@ export class KickChat extends Chat<KickEvent> {
     const { text, specials } = this.ignores.replace(parsed.text, parsed.specials);
 
     const { sender } = data;
+    const own = this.isOwn({ name: "ChatMessageEvent", data, time });
+    const metadata = data.type === "reply" ? unwrap(data.metadata) : null;
     const displayName = String(sender?.username ?? "");
     const login = displayName.toLowerCase();
     const color = isHexColor(sender?.identity?.color ?? "") ? String(sender.identity.color) : undefined;
@@ -184,15 +200,31 @@ export class KickChat extends Chat<KickEvent> {
       id, recent, login, displayName, color, text,
       userId: String(sender?.id ?? ""),
       badges: this.kickBadges(sender?.identity),
-      reply: data.type === "reply" ? this.reply(unwrap(data.metadata), store) : undefined,
+      reply: metadata ? this.reply(metadata, store) : undefined,
       source: { specials, gigantify: false },
     });
+    this.rememberChatter(login, displayName);
+    if (own) this.privileged = items(sender?.identity?.badges).some((badge) => FAST_SENDERS.has(String(badge?.type)));
     message.words = this.words(message);
     message.highlight = this.highlight({
-      text: parsed.text, login, events: new Set(),
+      text: parsed.text, login, self: own,
+      events: new Set<EventHighlight>(metadata && this.inOwnThread(id, metadata, own) && !own ? ["thread"] : []),
       badges: items(sender?.identity?.badges).map((badge) => ({ key: String(badge?.type), value: "1" })),
     });
     store.add(message);
+  }
+
+  /** Whether the reply is in a thread that the user has written in or was answered in. */
+  private inOwnThread(id: string, metadata: any, own: boolean): boolean {
+    const parent = String(metadata.original_message?.id ?? "");
+    if (!parent) return false;
+    const thread = this.threadOf.get(parent) ?? parent;
+    if (this.threadOf.size >= MAX_THREADS) this.threadOf.delete(this.threadOf.keys().next().value!);
+    this.threadOf.set(id, thread);
+    if (!this.self.id) return false;
+    const answered = String(metadata.original_sender?.username ?? "").toLowerCase() === this.self.login;
+    if (own || answered) this.ownThreads.add(thread);
+    return this.ownThreads.has(thread);
   }
 
   private reply(metadata: any, store: MessageStore): Reply | undefined {

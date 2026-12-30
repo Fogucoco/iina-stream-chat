@@ -77,19 +77,23 @@ describe("main script", () => {
     expect(sidebar.postMessage).toHaveBeenLastCalledWith("macosTheme", pack({ dark: true }));
   });
 
-  it("keeps the Twitch login in the Keychain only", async () => {
+  it("keeps the logins in the Keychain only", async () => {
     const { events, keychainWrite, pageListeners, setPreference, sidebar, window } = await load();
     window.loaded = true;
     events["iina.window-loaded"]!();
-    pageListeners.readAccount!({});
-    expect(sidebar.postMessage).toHaveBeenLastCalledWith("account", pack({ json: "{}" }));
-    pageListeners.saveAccount!({ json: '{"access":"a"}' });
-    pageListeners.readAccount!({});
-    expect(sidebar.postMessage).toHaveBeenLastCalledWith("account", pack({ json: '{"access":"a"}' }));
+    const read = (platform: string) => {
+      pageListeners.readAccount!({ platform });
+      return sidebar.postMessage.mock.calls.at(-1);
+    };
+    expect(read("twitch")).toEqual(["account", pack({ platform: "twitch", json: "{}" })]);
+    pageListeners.saveAccount!({ platform: "twitch", json: '{"access":"a"}' });
+    pageListeners.saveAccount!({ platform: "kick", json: '{"access":"b"}' });
+    expect(read("twitch")).toEqual(["account", pack({ platform: "twitch", json: '{"access":"a"}' })]);
+    expect(read("kick")).toEqual(["account", pack({ platform: "kick", json: '{"access":"b"}' })]);
     expect(setPreference).not.toHaveBeenCalled();
     keychainWrite.mockReturnValueOnce(false);
-    pageListeners.saveAccount!({ json: "{}" });
-    expect(sidebar.postMessage).toHaveBeenLastCalledWith("accountNotSaved", pack({}));
+    pageListeners.saveAccount!({ platform: "kick", json: "{}" });
+    expect(sidebar.postMessage).toHaveBeenLastCalledWith("accountNotSaved", pack({ platform: "kick" }));
   });
 
   it("answers with the watch times, imports others and resets them", async () => {
