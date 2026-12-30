@@ -1,0 +1,29 @@
+/** The part of IINA's plugin API that this plugin uses, checked against the IINA 1.5.2 source. */
+interface IinaHttpResponse {
+  statusCode: number | null;
+  reason: string;
+  data: unknown;
+  text: string | null;
+}
+
+declare const iina: {
+  console: { log(message: string): void };
+  core: {
+    window: { loaded: boolean };
+    status: { url: string | null };
+  };
+  event: { on(name: string, callback: (...args: unknown[]) => void): string };
+  http: {
+    post(
+      url: string,
+      options: { headers?: Record<string, string>; data?: Record<string, unknown> },
+    ): Promise<IinaHttpResponse>;
+  };
+  sidebar: {
+    loadFile(path: string): void;
+    show(): void;
+    hide(): void;
+    postMessage(name: string, data: object): void;
+    onMessage(name: string, callback: (data: any) => void): void;
+  };
+};

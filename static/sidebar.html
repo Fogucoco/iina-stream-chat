@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src wss://irc-ws.chat.twitch.tv" />
+    <title>Stream Chat</title>
+    <link rel="stylesheet" href="sidebar.css" />
+  </head>
+  <body>
+    <dl>
+      <dt>Channel</dt><dd id="channel">waiting for IINA…</dd>
+      <dt>Twitch socket</dt><dd id="socket">–</dd>
+      <dt>Kick request</dt><dd id="kick">–</dd>
+      <dt>Open/closed</dt><dd id="hidden">–</dd>
+      <dt>Messages</dt><dd id="count">0</dd>
+    </dl>
+    <div id="chat"></div>
+    <form id="form">
+      <input id="input" type="text" autocomplete="off" spellcheck="false" placeholder="Type here: f m space, or a Twitch channel" />
+    </form>
+    <script src="sidebar.js"></script>
+  </body>
+</html>
