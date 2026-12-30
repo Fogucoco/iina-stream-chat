@@ -1,0 +1,119 @@
+import { describe, expect, it } from "vitest";
+import { randomColor, readableColor } from "../src/core/color";
+import { compileRule, makeHighlighter } from "../src/core/highlights";
+import { formatDuration, formatTime, languageOf, translator } from "../src/core/i18n";
+import { makeIgnoreRules } from "../src/core/ignores";
+import { DEFAULT_SETTINGS, parseSettings, type EventHighlight, type Settings } from "../src/core/settings";
+
+const rule = { regex: false, caseSensitive: false };
+
+describe("highlights", () => {
+  const check = (settings: Partial<Settings>, input: Partial<Parameters<ReturnType<typeof makeHighlighter>>[0]>) =>
+    makeHighlighter({ ...DEFAULT_SETTINGS, ...settings })({ text: "", login: "", badges: [], events: new Set<EventHighlight>(), ...input });
+  const phrases = (pattern: string, extra = {}) => ({ highlightPhrases: [{ ...rule, pattern, color: "#112233", ...extra }] });
+
+  it("matches whole words, ignoring case", () => {
+    expect(check(phrases("cat"), { text: "a CAT!" })).toBe("#1122337f");
+    expect(check(phrases("cat"), { text: "concatenate" })).toBeUndefined();
+    expect(check(phrases("cat", { caseSensitive: true }), { text: "a CAT" })).toBeUndefined();
+  });
+
+  it("matches whole words in Russian", () => {
+    expect(check(phrases("кот"), { text: "вот Кот, смотри" })).toBeDefined();
+    expect(check(phrases("кот"), { text: "котик" })).toBeUndefined();
+  });
+
+  it("supports regular expressions and survives broken ones", () => {
+    expect(check(phrases("c[ao]t", { regex: true }), { text: "concoct cot" })).toBeDefined();
+    expect(check(phrases("c[", { regex: true }), { text: "c[" })).toBeUndefined();
+    expect(compileRule({ ...rule, regex: true, pattern: "a\\-b" }, false)).not.toBeNull();
+  });
+
+  it("matches users and badges", () => {
+    expect(check({ highlightUsers: [{ name: "Alice", color: "#112233" }] }, { login: "alice" })).toBeDefined();
+    const badge = (badge: string) => ({ highlightBadges: [{ badge, color: "#112233" }] });
+    const badges = [{ key: "predictions", value: "blue-2" }];
+    expect(check(badge("predictions/blue-1,predictions/blue-2"), { badges })).toBeDefined();
+    expect(check(badge("vip"), { badges })).toBeUndefined();
+  });
+
+  it("lets events win over words, unless they are off", () => {
+    const events = new Set<EventHighlight>(["firstMessage"]);
+    expect(check(phrases("hi"), { text: "hi", events })).toContain("72, 127, 63");
+    const eventHighlights = { ...DEFAULT_SETTINGS.eventHighlights, firstMessage: false };
+    expect(check({ ...phrases("hi"), eventHighlights }, { text: "hi", events })).toBe("#1122337f");
+  });
+});
+
+describe("ignored words", () => {
+  const ignore = (pattern: string, replacement = "***", extra = {}) =>
+    makeIgnoreRules([{ ...rule, block: false, pattern, replacement, ...extra }]);
+
+  it("matches parts of words", () => {
+    expect(ignore("bad").replace("Badly BAD", []).text).toBe("***ly ***");
+    expect(ignore("bad", "", { block: true }).isBlocked("so baddd")).toBe(true);
+    expect(ignore("bad").isBlocked("bad")).toBe(false);
+  });
+
+  it("fills in groups from a regular expression", () => {
+    expect(ignore("(\\w+)@(\\w+)", "\\2 at \\1", { regex: true }).replace("a@b", []).text).toBe("b at a");
+  });
+
+  it("stops runaway replacements", () => {
+    expect(ignore("a").replace("a".repeat(200), []).text).toContain("Too many replacements");
+    expect(ignore("x*", "", { regex: true }).replace("abc", []).text).toBe("abc");
+  });
+
+  it("drops an emote whose text was replaced and moves the later ones", () => {
+    const specials = [
+      { kind: "emote" as const, start: 0, length: 5, id: "1", name: "Kappa" },
+      { kind: "emote" as const, start: 6, length: 5, id: "2", name: "Keepo" },
+    ];
+    expect(ignore("Kappa").replace("Kappa Keepo", specials)).toEqual({ text: "*** Keepo", specials: [{ ...specials[1], start: 4 }] });
+  });
+});
+
+describe("settings", () => {
+  it("gives defaults for missing or broken data", () => {
+    expect(parseSettings("{}")).toEqual(DEFAULT_SETTINGS);
+    expect(parseSettings("oops")).toEqual(DEFAULT_SETTINGS);
+    expect(parseSettings("null")).toEqual(DEFAULT_SETTINGS);
+    expect(parseSettings('{"fontSize":"big","theme":"pink","delaySeconds":-5,"messageLimit":99999}'))
+      .toMatchObject({ fontSize: 16, theme: "system", delaySeconds: 0, messageLimit: 1000 });
+  });
+
+  it("keeps saved values", () => {
+    const saved = { ...DEFAULT_SETTINGS, fontSize: 20, ignorePhrases: [{ ...rule, pattern: "x", block: true, replacement: "" }] };
+    expect(parseSettings(JSON.stringify(saved))).toEqual(saved);
+  });
+});
+
+describe("colors", () => {
+  it("gives each user without a color the same one every time", () => {
+    expect(randomColor("0")).toBe("#ff0000");
+    expect(randomColor("16")).toBe("#0000ff");
+  });
+
+  it("makes dark names readable on dark and light names on light", () => {
+    expect(readableColor("#000000", "dark")).toBe("#808080");
+    expect(readableColor("#ffffff", "light")).toBe("#808080");
+    expect(readableColor("#ff7f50", "dark")).toBe("#ff7f50");
+    expect(readableColor("#0000ff", "dark")).not.toBe("#0000ff");
+  });
+});
+
+describe("texts", () => {
+  it("formats durations and times", () => {
+    expect(formatDuration(90061, translator("en"))).toBe("1d 1h 1m 1s");
+    expect(formatDuration(600, translator("ru"))).toBe("10м");
+    const time = new Date(2026, 0, 1, 14, 5, 9).getTime();
+    expect(formatTime(time, "h:mm")).toBe("14:05");
+    expect(formatTime(time, "hh:mm:ss a")).toBe("02:05:09 pm");
+  });
+
+  it("follows the language", () => {
+    expect(languageOf("ru-RU")).toBe("ru");
+    expect(languageOf("de")).toBe("en");
+    expect(translator("ru")("banned", "X$&")).toBe("X$& получает бан навсегда.");
+  });
+});

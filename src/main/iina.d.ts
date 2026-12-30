@@ -16,6 +16,21 @@ declare const iina: {
       options: { headers?: Record<string, string>; data?: Record<string, unknown> },
     ): Promise<IinaHttpResponse>;
   };
+  menu: {
+    item(title: string, action: () => void, options: { keyBinding?: string }): object;
+    addItem(item: object): void;
+    removeAllItems(): void;
+    forceUpdate(): void;
+  };
+  preferences: {
+    get(key: string): unknown;
+    set(key: string, value: unknown): void;
+    sync(): void;
+  };
+  utils: {
+    open(url: string): boolean;
+    preferredLocalizations(): string[];
+  };
   mpv: { getString(property: string): string | null };
   sidebar: {
     loadFile(path: string): void;

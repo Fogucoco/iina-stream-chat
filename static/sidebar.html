@@ -1,23 +1,41 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark" data-look="chatterino">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src wss://irc-ws.chat.twitch.tv" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://static-cdn.jtvnw.net https://cdn.betterttv.net https://cdn.frankerfacez.com https://cdn.7tv.app https://fourtf.com https://pajbot.com https://media4.giphy.com; connect-src wss://irc-ws.chat.twitch.tv wss://events.7tv.io wss://sockets.betterttv.net https://recent-messages.robotty.de https://7tv.io https://api.betterttv.net https://api.frankerfacez.com https://api.chatterino.com; form-action 'none'; base-uri 'none'" />
     <title>Stream Chat</title>
     <link rel="stylesheet" href="sidebar.css" />
   </head>
   <body>
-    <dl>
-      <dt>Channel</dt><dd id="channel">waiting for IINA…</dd>
-      <dt>Twitch socket</dt><dd id="socket">–</dd>
-      <dt>Kick request</dt><dd id="kick">–</dd>
-      <dt>Open/closed</dt><dd id="hidden">–</dd>
-      <dt>Messages</dt><dd id="count">0</dd>
-    </dl>
-    <div id="chat"></div>
-    <form id="form">
-      <input id="input" type="text" autocomplete="off" spellcheck="false" placeholder="Type here: f m space, or a Twitch channel" />
-    </form>
+    <header id="bar">
+      <button id="change" type="button" data-title="changeChannel" hidden>
+        <svg viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z" /></svg>
+      </button>
+      <span id="title"></span>
+      <button id="open" type="button" data-title="openInBrowser" hidden>
+        <svg viewBox="0 0 16 16"><path d="M7 3H3v10h10V9M9 3h4v4M13 3L7.5 8.5" /></svg>
+      </button>
+      <button id="gear" type="button" data-title="settings">
+        <svg viewBox="0 0 16 16"><path d="M2 4.5h7M13 4.5h1M2 11.5h1M7 11.5h7" /><circle cx="11" cy="4.5" r="2" /><circle cx="5" cy="11.5" r="2" /></svg>
+      </button>
+    </header>
+    <div id="hint">
+      <span data-text="edgeHint"></span>
+      <button id="hintClose" type="button" data-text="gotIt"></button>
+    </div>
+    <div id="main">
+      <div id="empty">
+        <p id="notice"></p>
+        <form id="form">
+          <input id="input" type="text" autocomplete="off" spellcheck="false" />
+          <button type="submit" data-text="openChat"></button>
+        </form>
+        <p id="inputError" class="error"></p>
+      </div>
+      <div id="chat" tabindex="-1"></div>
+      <button id="jump" type="button" data-text="jumpToBottom" hidden></button>
+    </div>
+    <div id="settings" hidden></div>
     <script src="sidebar.js"></script>
   </body>
 </html>

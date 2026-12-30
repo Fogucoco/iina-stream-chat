@@ -1,0 +1,266 @@
+{
+ "seventvZeroWidth": {
+  "id": "01FHPDFPMG000DWASEV07BSCYM",
+  "name": "SteerR",
+  "flags": 1,
+  "timestamp": 1633913658000,
+  "data": {
+   "id": "01FHPDFPMG000DWASEV07BSCYM",
+   "name": "SteerR",
+   "flags": 256,
+   "tags": [
+    "christmas",
+    "xmas",
+    "holiday"
+   ],
+   "lifecycle": 3,
+   "state": [
+    "LISTED"
+   ],
+   "listed": true,
+   "animated": true,
+   "owner": {
+    "display_name": "Author"
+   },
+   "host": {
+    "url": "//cdn.7tv.app/emote/01FHPDFPMG000DWASEV07BSCYM",
+    "files": [
+     {
+      "name": "1x.webp",
+      "static_name": "1x_static.webp",
+      "width": 32,
+      "height": 32,
+      "frame_count": 19,
+      "size": 12584,
+      "format": "WEBP"
+     },
+     {
+      "name": "2x.webp",
+      "static_name": "2x_static.webp",
+      "width": 64,
+      "height": 64,
+      "frame_count": 19,
+      "size": 23306,
+      "format": "WEBP"
+     },
+     {
+      "name": "3x.webp",
+      "static_name": "3x_static.webp",
+      "width": 96,
+      "height": 96,
+      "frame_count": 19,
+      "size": 37594,
+      "format": "WEBP"
+     },
+     {
+      "name": "4x.webp",
+      "static_name": "4x_static.webp",
+      "width": 128,
+      "height": 128,
+      "frame_count": 19,
+      "size": 38388,
+      "format": "WEBP"
+     },
+     {
+      "name": "1x.avif",
+      "static_name": "1x_static.avif",
+      "width": 32,
+      "height": 32,
+      "frame_count": 19,
+      "size": 12126,
+      "format": "AVIF"
+     }
+    ]
+   }
+  },
+  "origin_id": null
+ },
+ "seventvPlain": {
+  "id": "01FAKVAFMR0002EV4FV3363QF2",
+  "name": "gachiGASM",
+  "flags": 0,
+  "timestamp": 1626311311000,
+  "data": {
+   "id": "01FAKVAFMR0002EV4FV3363QF2",
+   "name": "gachiGASM",
+   "flags": 0,
+   "tags": [
+    "holiday",
+    "winter",
+    "aniki",
+    "billyherrington",
+    "christmas"
+   ],
+   "lifecycle": 3,
+   "state": [
+    "LISTED"
+   ],
+   "listed": true,
+   "animated": false,
+   "owner": {
+    "display_name": "Author"
+   },
+   "host": {
+    "url": "//cdn.7tv.app/emote/01FAKVAFMR0002EV4FV3363QF2",
+    "files": [
+     {
+      "name": "1x.webp",
+      "static_name": "1x.webp",
+      "width": 32,
+      "height": 32,
+      "frame_count": 1,
+      "size": 1202,
+      "format": "WEBP"
+     },
+     {
+      "name": "2x.webp",
+      "static_name": "2x.webp",
+      "width": 64,
+      "height": 64,
+      "frame_count": 1,
+      "size": 3144,
+      "format": "WEBP"
+     },
+     {
+      "name": "3x.webp",
+      "static_name": "3x.webp",
+      "width": 96,
+      "height": 96,
+      "frame_count": 1,
+      "size": 5546,
+      "format": "WEBP"
+     },
+     {
+      "name": "4x.webp",
+      "static_name": "4x.webp",
+      "width": 128,
+      "height": 128,
+      "frame_count": 1,
+      "size": 9176,
+      "format": "WEBP"
+     },
+     {
+      "name": "1x.avif",
+      "static_name": "1x.avif",
+      "width": 32,
+      "height": 32,
+      "frame_count": 1,
+      "size": 1520,
+      "format": "AVIF"
+     }
+    ]
+   }
+  },
+  "origin_id": null
+ },
+ "seventvAliased": {
+  "id": "01FNEWEE48000FZADBM40VPFSQ",
+  "name": "Copege",
+  "flags": 0,
+  "timestamp": 1637955877000,
+  "data": {
+   "id": "01FNEWEE48000FZADBM40VPFSQ",
+   "name": "COPEGE",
+   "flags": 0,
+   "tags": [
+    "christmas"
+   ],
+   "lifecycle": 3,
+   "state": [
+    "LISTED"
+   ],
+   "listed": true,
+   "animated": true,
+   "owner": {
+    "display_name": "Author"
+   },
+   "host": {
+    "url": "//cdn.7tv.app/emote/01FNEWEE48000FZADBM40VPFSQ",
+    "files": [
+     {
+      "name": "1x.webp",
+      "static_name": "1x_static.webp",
+      "width": 32,
+      "height": 32,
+      "frame_count": 109,
+      "size": 129700,
+      "format": "WEBP"
+     },
+     {
+      "name": "2x.webp",
+      "static_name": "2x_static.webp",
+      "width": 64,
+      "height": 64,
+      "frame_count": 109,
+      "size": 329084,
+      "format": "WEBP"
+     },
+     {
+      "name": "3x.webp",
+      "static_name": "3x_static.webp",
+      "width": 96,
+      "height": 96,
+      "frame_count": 109,
+      "size": 583918,
+      "format": "WEBP"
+     },
+     {
+      "name": "4x.webp",
+      "static_name": "4x_static.webp",
+      "width": 128,
+      "height": 128,
+      "frame_count": 109,
+      "size": 700342,
+      "format": "WEBP"
+     },
+     {
+      "name": "1x.avif",
+      "static_name": "1x_static.avif",
+      "width": 32,
+      "height": 32,
+      "frame_count": 109,
+      "size": 18994,
+      "format": "AVIF"
+     }
+    ]
+   }
+  },
+  "origin_id": null
+ },
+ "ffz": {
+  "id": 9,
+  "name": "ZrehplaR",
+  "height": 30,
+  "width": 33,
+  "public": false,
+  "hidden": true,
+  "modifier": false,
+  "modifier_flags": 0,
+  "offset": null,
+  "margins": null,
+  "css": null,
+  "owner": {
+   "display_name": "Author"
+  },
+  "artist": null,
+  "urls": {
+   "1": "https://cdn.frankerfacez.com/emote/9/1",
+   "2": "https://cdn.frankerfacez.com/emote/9/2",
+   "4": "https://cdn.frankerfacez.com/emote/9/4"
+  },
+  "status": 1,
+  "usage_count": 1,
+  "created_at": "2015-02-07T05:33:23.123Z",
+  "last_updated": "2015-05-30T18:32:47.401Z"
+ },
+ "bttv": [
+  {
+   "id": "54fa8f1401e468494b85b537",
+   "code": ":tf:",
+   "imageType": "png",
+   "animated": false,
+   "userId": "5561169bd6b9d206222a8c19",
+   "modifier": false
+  }
+ ]
+}

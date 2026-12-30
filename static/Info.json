@@ -1,17 +1,30 @@
 {
   "name": "Stream Chat",
   "identifier": "app.iina-stream-chat",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Live Twitch and Kick chat in the sidebar.",
-  "author": { "name": "iina-stream-chat contributors" },
+  "author": {
+    "name": "iina-stream-chat contributors"
+  },
   "entry": "main.js",
-  "sidebarTab": { "name": "Chat" },
-  "permissions": ["network-request"],
-  "allowedDomains": ["web.kick.com"],
+  "sidebarTab": {
+    "name": "Chat"
+  },
+  "permissions": [
+    "network-request"
+  ],
+  "allowedDomains": [
+    "web.kick.com"
+  ],
   "localized": {
     "ru": {
       "description": "Живой чат Twitch и Kick в боковой панели.",
-      "sidebarTab": { "name": "Чат" }
+      "sidebarTab": {
+        "name": "Чат"
+      }
     }
+  },
+  "preferenceDefaults": {
+    "settings": "{}"
   }
 }

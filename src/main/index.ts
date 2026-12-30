@@ -1,57 +1,92 @@
 import { pack } from "../core/bridge";
 import { channelFromPlayback } from "../core/channel";
+import { languageOf, translator } from "../core/i18n";
+import type { ToMain, ToPage } from "../core/protocol";
+import { parseSettings } from "../core/settings";
 
-const { console, core, event, http, mpv, sidebar } = iina;
+const { core, event, menu, mpv, preferences, sidebar, utils } = iina;
 
 /** Longer than IINA's 0.24 s sidebar animation, so that hiding starts after showing has ended. */
 const PRESELECT_MS = 350;
 
-let pageReady = false;
+const language = languageOf(utils.preferredLocalizations()[0]);
+const t = translator(language);
 
-function sendPlayback(): void {
-  if (!pageReady) return;
+let pageReady = false;
+let visible = false;
+let hotkey: string | null = null;
+/** The channel for which the chat was already opened by itself, so that closing it sticks. */
+let autoOpened = "";
+
+const post = <K extends keyof ToPage>(name: K, data: ToPage[K]) => sidebar.postMessage(name, pack(data));
+const listen = <K extends keyof ToMain>(name: K, callback: (data: ToMain[K]) => void) =>
+  sidebar.onMessage(name, callback);
+
+const savedSettings = () => String(preferences.get("settings") ?? "{}");
+
+function playback(): ToPage["playback"] {
   const path = mpv.getString("path");
-  const channel = channelFromPlayback(path, mpv.getString("script-opts"));
-  sidebar.postMessage("playback", pack({ playing: Boolean(path), channel }));
+  return { playing: Boolean(path), channel: channelFromPlayback(path, mpv.getString("script-opts")) };
 }
 
-/** Prototype check: can the main script reach Kick's endpoint that blocks the page through CORS? */
-function checkKick(): void {
-  http
-    .post("https://web.kick.com/api/v1/realtime/channels/1/chat/connection", {
-      headers: { "Content-Type": "application/json" },
-      data: {
-        client: { id: "00000000-0000-4000-8000-000000000001", type: "web" },
-        capabilities: { accepted_providers: [{ provider: "pusher" }, { provider: "centrifugo" }] },
-      },
-    })
-    .then(
-      (response) => {
-        const data = response.data as any;
-        return `HTTP ${response.statusCode}, ${data?.data?.connections?.[0]?.provider ?? "no provider"}`;
-      },
-      (error) => `failed: HTTP ${error?.statusCode ?? "?"} ${error?.reason ?? ""}`,
-    )
-    .then((result) => sidebar.postMessage("kick", pack({ result })));
+function sendPlayback(): void {
+  if (pageReady) post("playback", playback());
+}
+
+function autoOpen(): void {
+  const { channel } = playback();
+  const id = channel ? `${channel.platform}/${channel.name}` : "";
+  if (id === autoOpened) return;
+  autoOpened = id;
+  if (id && core.window.loaded && parseSettings(savedSettings()).autoOpen) sidebar.show();
+}
+
+function updateMenu(): void {
+  const next = parseSettings(savedSettings()).hotkey;
+  if (next === hotkey) return;
+  hotkey = next;
+  menu.removeAllItems();
+  menu.addItem(menu.item(t("toggleChat"), () => {
+    if (!core.window.loaded) return;
+    if (visible) sidebar.hide();
+    else sidebar.show();
+  }, next ? { keyBinding: next } : {}));
+  menu.forceUpdate();
 }
 
 function setUpSidebar(): void {
   pageReady = false;
   // loadFile clears the message listeners, so they must be added after it.
   sidebar.loadFile("sidebar.html");
-  sidebar.onMessage("ready", () => {
+  listen("ready", () => {
     pageReady = true;
+    post("init", { language, settings: savedSettings() });
     sendPlayback();
-    checkKick();
   });
-  sidebar.onMessage("log", (data) => console.log(String(data?.text)));
+  listen("visible", (data) => (visible = data.visible));
+  listen("openUrl", ({ url }) => {
+    if (/^https?:\/\//i.test(url)) utils.open(url);
+  });
+  listen("settings", ({ json }) => {
+    preferences.set("settings", json);
+    preferences.sync();
+    updateMenu();
+  });
 
   // Without this, the first click on IINA's plugins button shows a placeholder instead of the chat.
   sidebar.show();
-  setTimeout(() => sidebar.hide(), PRESELECT_MS);
+  setTimeout(() => {
+    autoOpened = "";
+    if (!(parseSettings(savedSettings()).autoOpen && playback().channel)) sidebar.hide();
+    autoOpen();
+  }, PRESELECT_MS);
 }
 
 event.on("iina.window-loaded", setUpSidebar);
 event.on("iina.file-started", sendPlayback);
-event.on("iina.file-loaded", sendPlayback);
+event.on("iina.file-loaded", () => {
+  sendPlayback();
+  autoOpen();
+});
+updateMenu();
 if (core.window.loaded) setUpSidebar();

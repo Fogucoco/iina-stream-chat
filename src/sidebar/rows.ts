@@ -1,0 +1,199 @@
+import type { Badge, BadgeStore } from "../core/badges";
+import { readableColor } from "../core/color";
+import type { Emote, ImageSet } from "../core/emotes";
+import { formatTime, type Translate } from "../core/i18n";
+import type { Message } from "../core/messages";
+import type { PaintStore } from "../core/paints";
+import type { Settings } from "../core/settings";
+import type { Word } from "../core/words";
+
+const EMOJI_URL = "https://pajbot.com/static/emoji-v2/img/twitter/64/";
+const EMOTE_PLACEHOLDER_PX = 28;
+
+export interface RowContext {
+  settings: Settings;
+  theme: "dark" | "light";
+  t: Translate;
+  badges: BadgeStore;
+  paints: PaintStore;
+}
+
+function span(className: string, text = ""): HTMLSpanElement {
+  const element = document.createElement("span");
+  element.className = className;
+  element.textContent = text;
+  return element;
+}
+
+function image(images: ImageSet, animate: boolean, alt: string): HTMLElement {
+  const still = !animate && images.animated;
+  const srcset = still ? (images.still ?? images.srcset) : images.srcset;
+  const img = document.createElement("img");
+  img.alt = alt;
+  img.decoding = "async";
+  img.draggable = false;
+  if (images.width) {
+    img.width = images.width;
+    img.height = images.height;
+  } else {
+    // Only the file knows its size; hold a usual one until then so that the text does not jump.
+    img.width = img.height = EMOTE_PLACEHOLDER_PX;
+    img.onload = () => {
+      img.removeAttribute("width");
+      img.removeAttribute("height");
+    };
+  }
+  img.srcset = srcset.map(({ url, density }) => `${url} ${density}x`).join(", ");
+  if (!still || images.still) return img;
+
+  // BetterTTV has no still versions: draw the first frame once.
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = EMOTE_PLACEHOLDER_PX;
+  canvas.setAttribute("role", "img");
+  canvas.setAttribute("aria-label", alt);
+  img.onload = () => {
+    const width = images.width || img.naturalWidth;
+    const height = images.height || img.naturalHeight;
+    canvas.width = width * devicePixelRatio;
+    canvas.height = height * devicePixelRatio;
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    canvas.getContext("2d")?.drawImage(img, 0, 0, canvas.width, canvas.height);
+  };
+  return canvas;
+}
+
+function emoteTitle(emote: Emote): string {
+  return [
+    emote.name,
+    ...(emote.baseName ? [`Alias of ${emote.baseName}`] : []),
+    [emote.scope, emote.provider, "Emote"].filter(Boolean).join(" "),
+    ...(emote.author ? [`By: ${emote.author}`] : []),
+  ].join("\n");
+}
+
+function badgeElement(badge: Badge, animate: boolean): HTMLElement {
+  const element = image(badge.images, animate, badge.title);
+  element.className = "badge";
+  element.title = badge.title;
+  if (badge.color) element.style.backgroundColor = badge.color;
+  return element;
+}
+
+function emojiElement(text: string): HTMLElement {
+  const img = document.createElement("img");
+  const code = [...text].map((char) => char.codePointAt(0)!.toString(16).padStart(4, "0")).join("-");
+  img.className = "emoji";
+  img.alt = img.title = text;
+  img.draggable = false;
+  img.onerror = () => img.replaceWith(text);
+  img.src = `${EMOJI_URL}${code}.png`;
+  return img;
+}
+
+function wordElement(word: Word, context: RowContext): Node {
+  const { settings, theme } = context;
+  switch (word.type) {
+    case "text":
+      return document.createTextNode(word.text);
+    case "mention": {
+      const element = span("mention", word.text);
+      if (word.color) element.style.color = readableColor(word.color, theme);
+      return element;
+    }
+    case "link": {
+      // No href: the page itself must never navigate. Clicks open the system browser.
+      const element = span("link", word.text);
+      element.dataset.url = element.title = word.url;
+      return element;
+    }
+    case "emoji":
+      return settings.emotes ? emojiElement(word.text) : document.createTextNode(word.text);
+    case "gif": {
+      if (!settings.emotes) return document.createTextNode(word.text);
+      const url = `https://media4.giphy.com/media/${word.id}`;
+      const img = document.createElement("img");
+      img.className = "gif";
+      img.alt = img.title = word.text;
+      img.height = 100;
+      const file = settings.animateEmotes ? ".webp" : "_s.gif";
+      img.srcset = `${url}/100${file} 1x, ${url}/200${file} 2x`;
+      img.onerror = () => img.replaceWith(word.text);
+      return img;
+    }
+    case "emote": {
+      if (!settings.emotes) return document.createTextNode(word.emotes.map((emote) => emote.name).join(" "));
+      const element = span(word.big ? "emote big" : "emote");
+      element.title = word.emotes.map(emoteTitle).join("\n\n");
+      element.append(...word.emotes.map((emote) => image(emote, settings.animateEmotes, emote.name)));
+      return element;
+    }
+  }
+}
+
+function appendWords(parent: HTMLElement, words: Word[], context: RowContext): void {
+  words.forEach((word, i) => {
+    if (i > 0 && !word.glued) parent.append(" ");
+    parent.append(wordElement(word, context));
+  });
+}
+
+function nameElement(message: Message, context: RowContext): HTMLElement {
+  const { theme, paints } = context;
+  const text = message.localizedName ? `${message.displayName}(${message.localizedName})` : message.displayName;
+  const name = span("name", text);
+  const color = message.color && readableColor(message.color, theme);
+  if (color) name.style.color = color;
+  const paint = paints.find(message.login);
+  if (paint) {
+    name.classList.add("paint");
+    if (color) name.style.backgroundColor = color;
+    name.style.backgroundImage = paint.image;
+    name.style.filter = paint.shadow;
+  }
+  return name;
+}
+
+/** Builds one chat line. All text goes in as text nodes, never as HTML. */
+export function buildRow(message: Message, context: RowContext): HTMLElement {
+  const { settings, theme, t } = context;
+  const row = document.createElement("div");
+  row.className = `row ${message.kind}`;
+  if (message.highlight) {
+    row.classList.add("highlighted");
+    row.style.setProperty("--highlight", message.highlight);
+  }
+  if (message.disabled) row.classList.add("disabled");
+  if (message.recent) row.classList.add("recent");
+
+  if (message.reply) {
+    const { name, color, text, action } = message.reply;
+    const line = document.createElement("div");
+    line.className = "reply";
+    const author = span("mention", `@${name}${action ? "" : ":"}`);
+    if (color) author.style.color = readableColor(color, theme);
+    line.append(`↱ ${t("replyingTo")} `, author, " ", span("quote", text));
+    line.title = text;
+    row.append(line);
+  }
+  if (message.header.length) {
+    const line = document.createElement("div");
+    line.className = "header";
+    appendWords(line, message.header, context);
+    row.append(line);
+  }
+
+  if (settings.timestampFormat) row.append(span("time", formatTime(message.time, settings.timestampFormat)), " ");
+
+  const body = span("body");
+  if (message.kind === "chat") {
+    for (const badge of [...message.badges, ...context.badges.thirdParty(message.userId)]) {
+      row.append(badgeElement(badge, settings.animateEmotes), " ");
+    }
+    row.append(nameElement(message, context), message.action ? " " : span("colon", ":"), message.action ? "" : " ");
+    if (message.action && message.color) body.style.color = readableColor(message.color, theme);
+  }
+  appendWords(body, message.words, context);
+  row.append(body);
+  return row;
+}

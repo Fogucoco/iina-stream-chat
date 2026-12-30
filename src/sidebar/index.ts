@@ -1,130 +1,162 @@
-/** Prototype page: shows whether each technical assumption holds inside IINA. */
 import { unpack, type Packed } from "../core/bridge";
 import { channelFromInput, type ChannelRef } from "../core/channel";
-import { parseIrc } from "../core/irc";
+import { languageOf, translator, type TextKey, type Translate } from "../core/i18n";
+import { channelUrl, type ToMain, type ToPage } from "../core/protocol";
+import { parseSettings, type Settings } from "../core/settings";
+import { buildRow } from "./rows";
+import { SettingsPanel } from "./settingsPanel";
+import { TwitchSession } from "./twitchSession";
+import { ChatView } from "./view";
 
-declare global {
-  interface Window {
-    iina: {
-      onMessage(name: string, callback: (data: any) => void): void;
-      postMessage(name: string, data: object): void;
-    };
-  }
-}
-
-const MAX_LINES = 200;
-const FLUSH_MS = 100;
-
-const byId = (id: string) => document.getElementById(id)!;
-const setText = (id: string, text: string) => {
-  byId(id).textContent = text;
+declare const iina: {
+  postMessage(name: string, data: object): void;
+  onMessage(name: string, callback: (data: Packed) => void): void;
 };
 
-let socket: WebSocket | null = null;
-let current = "";
-let received = 0;
-let receivedWhileHidden = 0;
-let ticksWhileHidden = 0;
-let hiddenSince = Date.now();
-let pending: string[] = [];
+const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const post = <K extends keyof ToMain>(name: K, data: ToMain[K]) => iina.postMessage(name, data);
+const listen = <K extends keyof ToPage>(name: K, callback: (data: ToPage[K]) => void) =>
+  iina.onMessage(name, (data) => callback(unpack(data)));
 
-function log(text: string): void {
-  window.iina.postMessage("log", { text });
-}
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
 
-function flush(): void {
-  if (document.hidden || pending.length === 0) return;
-  const chat = byId("chat");
-  const atBottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40;
-  for (const text of pending) {
-    const line = document.createElement("div");
-    line.textContent = text;
-    chat.append(line);
-  }
-  pending = [];
-  while (chat.childElementCount > MAX_LINES) chat.firstElementChild!.remove();
-  if (atBottom) chat.scrollTop = chat.scrollHeight;
-  setText("count", String(received));
-}
+class App {
+  private session: TwitchSession | null = null;
+  private channel: ChannelRef | null = null;
+  private playing = false;
+  /** The user asked for the channel field although a channel is known. */
+  private choosing = false;
+  private readonly view: ChatView;
+  private readonly panel: SettingsPanel;
 
-function connect(channel: ChannelRef): void {
-  const key = `${channel.platform}/${channel.name}`;
-  if (key === current) return;
-  current = key;
-  socket?.close();
-  socket = null;
-  setText("channel", key);
-  if (channel.platform !== "twitch") {
-    setText("socket", "Kick chat is not in the prototype");
-    return;
-  }
+  constructor(private readonly t: Translate, private settings: Settings) {
+    this.view = new ChatView(
+      byId("chat"),
+      () => this.session?.store.messages.filter((message) => !this.session!.chat.isHidden(message)) ?? [],
+      (message) => buildRow(message, { settings: this.settings, theme: this.theme, t, ...this.stores() }),
+      (following) => (byId("jump").hidden = following),
+    );
+    this.panel = new SettingsPanel(byId("settings"), t, settings, (next) => this.changeSettings(next));
 
-  setText("socket", "connecting…");
-  const ws = new WebSocket("wss://irc-ws.chat.twitch.tv:443");
-  socket = ws;
-  ws.onopen = () => {
-    ws.send("CAP REQ :twitch.tv/tags twitch.tv/commands");
-    ws.send(`NICK justinfan${Math.floor(10000 + Math.random() * 80000)}`);
-    ws.send(`JOIN #${channel.name}`);
-  };
-  ws.onclose = (event) => {
-    if (socket === ws) setText("socket", `closed (${event.code})`);
-  };
-  ws.onmessage = (event) => {
-    for (const line of String(event.data).split("\r\n")) {
-      const message = line ? parseIrc(line) : null;
-      if (!message) continue;
-      if (message.command === "PING") {
-        ws.send(`PONG :${message.params[0] ?? ""}`);
-      } else if (message.command === "ROOMSTATE") {
-        setText("socket", "connected ✓");
-        log("Twitch WebSocket connected");
-      } else if (message.command === "PRIVMSG") {
-        received++;
-        if (document.hidden) receivedWhileHidden++;
-        const name = message.tags.get("display-name") || message.prefix.split("!")[0];
-        pending.push(`${name}: ${message.params[1] ?? ""}`);
-        if (pending.length > MAX_LINES) pending.shift();
-      }
+    for (const element of document.querySelectorAll<HTMLElement>("[data-text]")) {
+      element.textContent = t(element.dataset.text as TextKey);
     }
-  };
+    for (const element of document.querySelectorAll<HTMLElement>("[data-title]")) {
+      element.title = t(element.dataset.title as TextKey);
+      element.setAttribute("aria-label", element.title);
+    }
+    byId<HTMLInputElement>("input").placeholder = t("channelField");
+    this.connectControls();
+    this.applyLook();
+    this.update();
+  }
+
+  private stores() {
+    return { badges: this.session!.badges, paints: this.session!.paints };
+  }
+
+  private get theme(): "dark" | "light" {
+    const { theme } = this.settings;
+    return theme === "system" ? (systemDark.matches ? "dark" : "light") : theme;
+  }
+
+  private connectControls(): void {
+    byId("open").onclick = () => this.channel && post("openUrl", { url: channelUrl(this.channel) });
+    byId("gear").onclick = () => this.showSettings(Boolean(byId("settings").hidden));
+    byId("jump").onclick = () => this.view.toBottom();
+    byId("change").onclick = () => {
+      this.choosing = !this.choosing;
+      this.update();
+      if (this.choosing) byId("input").focus();
+    };
+    byId("hintClose").onclick = () => this.changeSettings({ ...this.settings, edgeHintSeen: true });
+    byId("form").onsubmit = (event) => {
+      event.preventDefault();
+      const input = byId<HTMLInputElement>("input");
+      const channel = channelFromInput(input.value);
+      byId("inputError").textContent = channel ? "" : this.t("badChannel");
+      if (!channel) return;
+      input.value = "";
+      input.blur();
+      this.openChannel(channel);
+    };
+    byId("chat").addEventListener("click", (event) => {
+      const url = (event.target as Element).closest<HTMLElement>("[data-url]")?.dataset.url;
+      if (url && getSelection()?.isCollapsed !== false) post("openUrl", { url });
+    });
+    systemDark.addEventListener("change", () => this.applyLook());
+  }
+
+  private showSettings(show: boolean): void {
+    byId("settings").hidden = !show;
+    byId("gear").classList.toggle("active", show);
+    if (show) this.panel.render(this.settings);
+    this.update();
+  }
+
+  private changeSettings(settings: Settings): void {
+    this.settings = settings;
+    post("settings", { json: JSON.stringify(settings) });
+    this.session?.applySettings(settings);
+    this.applyLook();
+    this.update();
+  }
+
+  private applyLook(): void {
+    const root = document.documentElement;
+    root.dataset.theme = this.theme;
+    root.dataset.look = this.settings.look;
+    root.style.setProperty("--font-size", `${this.settings.fontSize}px`);
+    this.view.reset();
+  }
+
+  playback({ playing, channel }: ToPage["playback"]): void {
+    this.playing = playing;
+    if (channel) this.openChannel(channel);
+    else if (playing) this.openChannel(null);
+    this.update();
+  }
+
+  private openChannel(channel: ChannelRef | null): void {
+    this.choosing = false;
+    if (channel?.name !== this.channel?.name || channel?.platform !== this.channel?.platform) {
+      this.channel = channel;
+      this.session?.close();
+      this.session = channel?.platform === "twitch"
+        ? new TwitchSession(channel.name, this.settings, this.t, () => this.view.invalidate())
+        : null;
+      this.view.toBottom();
+      this.view.reset();
+    }
+    this.update();
+  }
+
+  /** Shows the parts of the page that fit the current state. */
+  private update(): void {
+    const { channel, t } = this;
+    const inSettings = !byId("settings").hidden;
+    const showForm = !this.session || this.choosing;
+    byId("title").textContent = channel?.name ?? "";
+    byId("open").hidden = !channel;
+    byId("change").hidden = !this.session;
+    byId("main").hidden = inSettings;
+    byId("empty").hidden = !showForm;
+    byId("notice").textContent = this.choosing ? "" :
+      channel?.platform === "kick" ? t("kickLater") : t(this.playing ? "notDetected" : "waiting");
+    byId("hint").hidden = this.settings.edgeHintSeen;
+    this.view.invalidate();
+  }
 }
 
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) {
-    hiddenSince = Date.now();
-    receivedWhileHidden = 0;
-    ticksWhileHidden = 0;
-    log("page hidden");
-    return;
-  }
-  const seconds = Math.round((Date.now() - hiddenSince) / 1000);
-  const summary = `closed for ${seconds} s: ${receivedWhileHidden} messages, ${ticksWhileHidden} timer ticks`;
-  setText("hidden", summary);
-  log(`page visible; ${summary}`);
-  flush();
+let app: App | null = null;
+listen("init", ({ language, settings }) => {
+  if (app) return;
+  document.documentElement.lang = languageOf(language);
+  app = new App(translator(languageOf(language)), parseSettings(settings));
 });
+listen("playback", (state) => app?.playback(state));
 
-byId("form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  const channel = channelFromInput((byId("input") as HTMLInputElement).value);
-  if (channel) connect(channel);
-  else setText("channel", "not a channel");
-});
-
-window.iina.onMessage("playback", (message: Packed) => {
-  const { playing, channel } = unpack<{ playing: boolean; channel: ChannelRef | null }>(message);
-  if (channel) connect(channel);
-  else if (!current) setText("channel", playing ? "unknown, type it below" : "nothing is playing");
-});
-window.iina.onMessage("kick", (message: Packed) => {
-  setText("kick", unpack<{ result: string }>(message).result);
-});
-
-setInterval(flush, FLUSH_MS);
-setInterval(() => {
-  if (document.hidden) ticksWhileHidden++;
-}, 1000);
-
-setText("hidden", document.hidden ? "loaded while closed" : "loaded while open");
-window.iina.postMessage("ready", {});
+const reportVisible = () => post("visible", { visible: !document.hidden });
+document.addEventListener("visibilitychange", reportVisible);
+reportVisible();
+post("ready", {});

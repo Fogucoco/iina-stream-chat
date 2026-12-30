@@ -1,0 +1,250 @@
+import { compileRule } from "../core/highlights";
+import type { TextKey, Translate } from "../core/i18n";
+import {
+  clampSetting, DEFAULT_SETTINGS, EVENT_HIGHLIGHTS, HIGHLIGHT_COLOR, LIMITS, TIMESTAMP_FORMATS,
+  type PhraseRule, type Settings,
+} from "../core/settings";
+
+type Change = (settings: Settings) => void;
+
+/** Chatterino's list of badges that can be highlighted. */
+const BADGES: [string, string][] = [
+  ["Broadcaster", "broadcaster"], ["Admin", "admin"], ["Staff", "staff"], ["Moderator", "moderator"],
+  ["Lead Moderator", "lead_moderator"], ["Verified", "partner"], ["VIP", "vip"], ["Founder", "founder"],
+  ["Subscriber", "subscriber"], ["Predicted Blue", "predictions/blue-1,predictions/blue-2"],
+  ["Predicted Pink", "predictions/pink-2,predictions/pink-1"],
+];
+
+const MODIFIER_KEYS = new Set(["Meta", "Control", "Alt", "Shift", "CapsLock", "Fn", "Dead"]);
+
+function make<K extends keyof HTMLElementTagNameMap>(
+  tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]
+): HTMLElementTagNameMap[K] {
+  const element = Object.assign(document.createElement(tag), props);
+  element.append(...children);
+  return element;
+}
+
+/** Turns a key press into the format of IINA's menu shortcuts, such as "Meta+Shift+c". */
+export function hotkeyFromEvent(event: KeyboardEvent): string | null {
+  const key = /^Key([A-Z])$/.exec(event.code)?.[1]?.toLowerCase() ??
+    /^Digit(\d)$/.exec(event.code)?.[1] ??
+    (/^[^\s+]$/.test(event.key) ? event.key : null);
+  if (!key || MODIFIER_KEYS.has(event.key)) return null;
+  const modifiers = [event.ctrlKey && "Ctrl", event.altKey && "Alt", event.shiftKey && "Shift", event.metaKey && "Meta"];
+  return [...modifiers.filter(Boolean), key].join("+");
+}
+
+export function hotkeyLabel(hotkey: string): string {
+  const symbols: Record<string, string> = { Ctrl: "⌃", Alt: "⌥", Shift: "⇧", Meta: "⌘" };
+  const parts = hotkey.split("+");
+  return parts.map((part, i) => (i === parts.length - 1 ? part.toUpperCase() : (symbols[part] ?? part))).join("");
+}
+
+export class SettingsPanel {
+  constructor(
+    private readonly root: HTMLElement,
+    private readonly t: Translate,
+    private settings: Settings,
+    private readonly onChange: Change,
+  ) {}
+
+  /** Draws the panel; called each time it opens. */
+  render(settings: Settings): void {
+    this.settings = settings;
+    const { t } = this;
+    const section = (title: TextKey, ...rows: Node[]) => make("section", {}, make("h2", { textContent: t(title) }), ...rows);
+
+    this.root.replaceChildren(
+      section("appearance",
+        this.select("look", "look", [["chatterino", "Chatterino"], ["twitch", "Twitch"]]),
+        this.select("theme", "theme", [["system", t("themeSystem")], ["dark", t("themeDark")], ["light", t("themeLight")]]),
+        this.number("fontSize", "fontSize"),
+        this.select("timestamps", "timestampFormat", TIMESTAMP_FORMATS.map((format) => [format, format || t("off")])),
+        this.checkbox("emotes", "emotes"),
+        this.checkbox("animateEmotes", "animateEmotes"),
+      ),
+      section("messages",
+        this.checkbox("hideDeleted", "hideDeleted"),
+        this.checkbox("hideModerationNotices", "hideModerationNotices"),
+        this.number("messageLimit", "messageLimit"),
+        this.checkbox("loadHistory", "loadHistory"),
+        this.number("historyLimit", "historyLimit"),
+        this.number("delay", "delaySeconds"),
+      ),
+      section("highlights",
+        ...EVENT_HIGHLIGHTS.map((event) =>
+          this.toggle(t(event === "announcement" ? "announcementHighlight" : event), this.settings.eventHighlights[event], (on) =>
+            this.set("eventHighlights", { ...this.settings.eventHighlights, [event]: on }))),
+        this.list("words", "highlightPhrases", { pattern: "", regex: false, caseSensitive: false, color: HIGHLIGHT_COLOR },
+          (item, save) => [this.pattern(item, save), this.color(item, save), this.flags(item, save)]),
+        this.list("users", "highlightUsers", { name: "", color: HIGHLIGHT_COLOR },
+          (item, save) => [this.text(item.name, t("userName"), (name) => save({ name: name.trim().replace(/^@/, "") })), this.color(item, save)]),
+        this.list("badges", "highlightBadges", { badge: "moderator", color: HIGHLIGHT_COLOR },
+          (item, save) => [this.dropdown(BADGES.map(([label, id]) => [id, label]), item.badge, (badge) => save({ badge })), this.color(item, save)]),
+      ),
+      section("ignores",
+        make("p", { className: "hint", textContent: t("ignoreHint") }),
+        this.list(null, "ignorePhrases", { pattern: "", regex: false, caseSensitive: false, block: false, replacement: "***" },
+          (item, save, redraw) => [
+            this.pattern(item, save),
+            this.flags(item, save),
+            this.toggle(t("block"), item.block, (block) => { save({ block }); redraw(); }),
+            ...(item.block ? [] : [make("label", { className: "field" }, t("replacement"),
+              this.text(item.replacement, "", (replacement) => save({ replacement })))]),
+          ]),
+      ),
+      section("behavior", this.checkbox("autoOpen", "autoOpen"), this.hotkey()),
+      this.reset(),
+    );
+  }
+
+  private set<K extends keyof Settings>(key: K, value: Settings[K]): void {
+    this.settings = { ...this.settings, [key]: value };
+    this.onChange(this.settings);
+  }
+
+  private toggle(label: string, checked: boolean, change: (on: boolean) => void): HTMLElement {
+    const input = make("input", { type: "checkbox", checked });
+    input.onchange = () => change(input.checked);
+    return make("label", { className: "check" }, input, label);
+  }
+
+  private checkbox(label: TextKey, key: { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings]): HTMLElement {
+    return this.toggle(this.t(label), this.settings[key], (on) => this.set(key, on));
+  }
+
+  private number(label: TextKey, key: keyof typeof LIMITS): HTMLElement {
+    const [min, max] = LIMITS[key];
+    const input = make("input", { type: "number", min: String(min), max: String(max), value: String(this.settings[key]) });
+    input.onchange = () => {
+      const value = clampSetting(key, input.value === "" ? NaN : Number(input.value));
+      input.value = String(value);
+      this.set(key, value);
+    };
+    return make("label", { className: "field" }, this.t(label), input);
+  }
+
+  private dropdown(options: [string, string][], value: string, change: (value: string) => void): HTMLSelectElement {
+    const select = make("select", {}, ...options.map(([id, text]) => make("option", { value: id, textContent: text })));
+    select.value = value;
+    select.onchange = () => change(select.value);
+    return select;
+  }
+
+  private select(label: TextKey, key: "look" | "theme" | "timestampFormat", options: [string, string][]): HTMLElement {
+    return make("label", { className: "field" }, this.t(label),
+      this.dropdown(options, this.settings[key], (value) => this.set(key, value as never)));
+  }
+
+  private text(value: string, placeholder: string, change: (value: string) => void): HTMLInputElement {
+    const input = make("input", { type: "text", value, placeholder, spellcheck: false, autocomplete: "off" });
+    input.onchange = () => change(input.value);
+    return input;
+  }
+
+  private pattern(item: PhraseRule, save: (change: Partial<PhraseRule>) => void): HTMLElement {
+    return this.text(item.pattern, this.t("pattern"), (pattern) => save({ pattern }));
+  }
+
+  private color(item: { color: string }, save: (change: { color: string }) => void): HTMLElement {
+    const input = make("input", { type: "color", value: item.color });
+    input.onchange = () => save({ color: input.value });
+    return input;
+  }
+
+  private flags(item: PhraseRule, save: (change: Partial<PhraseRule>) => void): HTMLElement {
+    return make("div", { className: "flags" },
+      this.toggle(this.t("regex"), item.regex, (regex) => save({ regex })),
+      this.toggle(this.t("caseSensitive"), item.caseSensitive, (caseSensitive) => save({ caseSensitive })));
+  }
+
+  private list<K extends "highlightPhrases" | "highlightUsers" | "highlightBadges" | "ignorePhrases">(
+    title: TextKey | null, key: K, template: Settings[K][number],
+    fields: (item: Settings[K][number], save: (change: Partial<Settings[K][number]>) => void, redraw: () => void) => Node[],
+  ): HTMLElement {
+    const root = make("div", { className: "list" });
+    const items = () => this.settings[key] as Settings[K][number][];
+    const store = (next: Settings[K][number][]) => this.set(key, next as Settings[K]);
+
+    const draw = (): void => {
+      const rows = items().map((item, index) => {
+        const error = make("p", { className: "error" });
+        const check = (current: object) => {
+          const rule = current as PhraseRule;
+          error.textContent = rule.regex && rule.pattern && !compileRule(rule, false) ? this.t("badPattern") : "";
+        };
+        const save = (change: object) => {
+          const next = { ...items()[index]!, ...change };
+          store(items().with(index, next));
+          check(next);
+        };
+        check(item);
+        const remove = make("button", { type: "button", className: "remove", textContent: "×", title: this.t("remove") });
+        remove.onclick = () => {
+          store(items().toSpliced(index, 1));
+          draw();
+        };
+        return make("div", { className: "item" }, ...fields(item, save, draw), remove, error);
+      });
+      const add = make("button", { type: "button", className: "add", textContent: this.t("add") });
+      add.onclick = () => {
+        store([...items(), { ...template }]);
+        draw();
+        root.querySelector<HTMLElement>(".item:last-of-type input[type=text]")?.focus();
+      };
+      root.replaceChildren(...(title ? [make("h3", { textContent: this.t(title) })] : []), ...rows, add);
+    };
+    draw();
+    return root;
+  }
+
+  private hotkey(): HTMLElement {
+    const label = () => (this.settings.hotkey ? hotkeyLabel(this.settings.hotkey) : this.t("hotkeyNone"));
+    const record = make("button", { type: "button", textContent: label() });
+    const clear = make("button", { type: "button", textContent: this.t("clear"), hidden: !this.settings.hotkey });
+    const save = (hotkey: string) => {
+      this.set("hotkey", hotkey);
+      clear.hidden = !hotkey;
+      record.blur();
+    };
+    record.onclick = () => {
+      record.focus();
+      record.textContent = this.t("hotkeyPress");
+    };
+    record.onblur = () => (record.textContent = label());
+    record.onkeydown = (event) => {
+      if (record.textContent !== this.t("hotkeyPress") || event.key === "Tab") return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === "Escape") return record.blur();
+      const hotkey = hotkeyFromEvent(event);
+      if (hotkey) save(hotkey);
+    };
+    clear.onclick = () => {
+      save("");
+      record.textContent = label();
+    };
+    return make("div", { className: "field" }, this.t("hotkey"), make("span", {}, record, " ", clear));
+  }
+
+  private reset(): HTMLElement {
+    const button = make("button", { type: "button", className: "reset", textContent: this.t("reset") });
+    let armed = false;
+    button.onclick = () => {
+      if (!armed) {
+        armed = true;
+        button.textContent = this.t("resetConfirm");
+        return;
+      }
+      const settings = { ...DEFAULT_SETTINGS, edgeHintSeen: this.settings.edgeHintSeen };
+      this.onChange(settings);
+      this.render(settings);
+    };
+    button.onblur = () => {
+      armed = false;
+      button.textContent = this.t("reset");
+    };
+    return button;
+  }
+}

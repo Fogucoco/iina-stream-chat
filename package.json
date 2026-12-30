@@ -1,11 +1,12 @@
 {
   "name": "iina-stream-chat",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "preview": "node scripts/preview.mjs",
     "link": "npm run build && sh scripts/link.sh",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

@@ -1,0 +1,134 @@
+/** Defaults follow Chatterino7 unless a comment says otherwise. */
+export interface PhraseRule {
+  pattern: string;
+  regex: boolean;
+  caseSensitive: boolean;
+}
+
+export interface HighlightPhrase extends PhraseRule {
+  color: string;
+}
+
+export interface HighlightUser {
+  name: string;
+  color: string;
+}
+
+export interface HighlightBadge {
+  /** A Twitch badge key such as "moderator", or several "key/version" pairs separated by commas. */
+  badge: string;
+  color: string;
+}
+
+export interface IgnorePhrase extends PhraseRule {
+  /** Hide the whole message; otherwise only replace the matching text. */
+  block: boolean;
+  replacement: string;
+}
+
+/** Highlights that depend on the kind of message, in the order Chatterino checks them. */
+export const EVENT_HIGHLIGHTS = [
+  "firstMessage", "watchStreak", "subscription", "announcement", "channelPoints", "notification",
+] as const;
+export type EventHighlight = (typeof EVENT_HIGHLIGHTS)[number];
+
+export const TIMESTAMP_FORMATS = ["", "h:mm", "hh:mm", "h:mm a", "hh:mm a", "h:mm:ss", "hh:mm:ss", "h:mm:ss a", "hh:mm:ss a"];
+
+export const HIGHLIGHT_COLOR = "#7f3f49";
+
+export interface Settings {
+  look: "chatterino" | "twitch";
+  theme: "system" | "dark" | "light";
+  fontSize: number;
+  timestampFormat: string;
+  emotes: boolean;
+  animateEmotes: boolean;
+  hideDeleted: boolean;
+  hideModerationNotices: boolean;
+  loadHistory: boolean;
+  historyLimit: number;
+  messageLimit: number;
+  eventHighlights: Record<EventHighlight, boolean>;
+  highlightPhrases: HighlightPhrase[];
+  highlightUsers: HighlightUser[];
+  highlightBadges: HighlightBadge[];
+  ignorePhrases: IgnorePhrase[];
+  /** Not in Chatterino. */
+  delaySeconds: number;
+  autoOpen: boolean;
+  hotkey: string;
+  edgeHintSeen: boolean;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  look: "chatterino",
+  theme: "system",
+  fontSize: 16,
+  timestampFormat: "h:mm",
+  emotes: true,
+  animateEmotes: true,
+  hideDeleted: false,
+  hideModerationNotices: false,
+  loadHistory: true,
+  historyLimit: 800,
+  messageLimit: 1000,
+  eventHighlights: {
+    firstMessage: true, watchStreak: true, subscription: true,
+    announcement: true, channelPoints: true, notification: true,
+  },
+  highlightPhrases: [],
+  highlightUsers: [],
+  highlightBadges: [],
+  ignorePhrases: [],
+  delaySeconds: 0,
+  autoOpen: false,
+  hotkey: "",
+  edgeHintSeen: false,
+};
+
+export const LIMITS = {
+  fontSize: [8, 40],
+  historyLimit: [0, 800],
+  messageLimit: [100, 1000],
+  delaySeconds: [0, 600],
+} as const;
+
+export function clampSetting(key: keyof typeof LIMITS, value: number): number {
+  const [min, max] = LIMITS[key];
+  return Number.isFinite(value) ? Math.min(max, Math.max(min, Math.round(value))) : DEFAULT_SETTINGS[key];
+}
+
+function readList<T extends object>(value: unknown, template: T): T[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item) => item && typeof item === "object").map((item) => readObject(item, template));
+}
+
+function readObject<T extends object>(value: any, template: T): T {
+  const result: any = { ...template };
+  for (const [key, fallback] of Object.entries(template)) {
+    if (typeof value?.[key] === typeof fallback) result[key] = value[key];
+  }
+  return result;
+}
+
+/** Reads saved settings; anything missing or malformed gets its default. */
+export function parseSettings(json: unknown): Settings {
+  let saved: any;
+  try {
+    saved = JSON.parse(String(json));
+  } catch {
+    saved = {};
+  }
+  const rule = { pattern: "", regex: false, caseSensitive: false };
+  const settings = readObject<Settings>(saved, DEFAULT_SETTINGS);
+  settings.eventHighlights = readObject(saved?.eventHighlights, DEFAULT_SETTINGS.eventHighlights);
+  settings.highlightPhrases = readList(saved?.highlightPhrases, { ...rule, color: HIGHLIGHT_COLOR });
+  settings.highlightUsers = readList(saved?.highlightUsers, { name: "", color: HIGHLIGHT_COLOR });
+  settings.highlightBadges = readList(saved?.highlightBadges, { badge: "", color: HIGHLIGHT_COLOR });
+  settings.ignorePhrases = readList(saved?.ignorePhrases, { ...rule, block: false, replacement: "***" });
+  for (const key of Object.keys(LIMITS) as (keyof typeof LIMITS)[]) settings[key] = clampSetting(key, settings[key]);
+  if (!["chatterino", "twitch"].includes(settings.look)) settings.look = DEFAULT_SETTINGS.look;
+  if (!["system", "dark", "light"].includes(settings.theme)) settings.theme = DEFAULT_SETTINGS.theme;
+  if (!TIMESTAMP_FORMATS.includes(settings.timestampFormat)) settings.timestampFormat = DEFAULT_SETTINGS.timestampFormat;
+  return settings;
+}

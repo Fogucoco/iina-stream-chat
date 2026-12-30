@@ -8,3 +8,4 @@ coverage/
 # Personal and tool-local files
 CLAUDE.local.md
 .claude/
+.playwright-mcp/

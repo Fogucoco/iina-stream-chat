@@ -1,0 +1,332 @@
+{
+ "simple": {
+  "line": "@badge-info=subscriber/17;badges=subscriber/12,no_audio/1;color=#EBA2C0;display-name=jammehcow;emote-only=1;emotes=25:0-4;first-msg=0;flags=;id=9c2dd916-5a6d-4c1f-9fe7-a081b62a9c6b;mod=0;returning-chatter=0;room-id=11148817;subscriber=1;tmi-sent-ts=1662201093248;turbo=0;user-id=82674227;user-type= :jammehcow!jammehcow@jammehcow.tmi.twitch.tv PRIVMSG #pajlada :Kappa",
+  "text": [
+   "Kappa"
+  ],
+  "highlight": [
+   null
+  ]
+ },
+ "action": {
+  "line": "@badge-info=subscriber/80;badges=broadcaster/1,subscriber/3072,partner/1;color=#CC44FF;display-name=pajlada;emote-only=1;emotes=25:0-4;first-msg=0;flags=;id=90ef1e46-8baa-4bf2-9c54-272f39d6fa11;mod=0;returning-chatter=0;room-id=11148817;subscriber=1;tmi-sent-ts=1662206235860;turbo=0;user-id=11148817;user-type= :pajlada!pajlada@pajlada.tmi.twitch.tv PRIVMSG #pajlada :\u0001ACTION Kappa\u0001",
+  "text": [
+   "Kappa"
+  ],
+  "highlight": [
+   null
+  ]
+ },
+ "emotes5": {
+  "line": "@tmi-sent-ts=1662201102276;emotes=84609:0-1 :test!test@test.tmi.twitch.tv PRIVMSG #pajlada :foo bar",
+  "text": [
+   "foo bar"
+  ],
+  "highlight": [
+   null
+  ]
+ },
+ "emote-emoji": {
+  "line": "@badge-info=subscriber/80;badges=broadcaster/1,subscriber/3072,partner/1;color=#CC44FF;display-name=pajlada;emotes=25:0-4,8-12;first-msg=0;flags=;id=44f85d39-b5fb-475d-8555-f4244f2f7e82;mod=0;returning-chatter=0;room-id=11148817;subscriber=1;tmi-sent-ts=1662204423418;turbo=0;user-id=11148817;user-type= :pajlada!pajlada@pajlada.tmi.twitch.tv PRIVMSG #pajlada :Kappa 😂 Kappa",
+  "text": [
+   "Kappa 😂 Kappa"
+  ],
+  "highlight": [
+   null
+  ]
+ },
+ "shared-chat-emotes": {
+  "line": "@tmi-sent-ts=1728311235904;subscriber=1;id=5b6f9721-80fd-4036-951e-1ced9c591b32;room-id=11148817;user-id=129546453;display-name=nerixyz;source-badge-info=;source-room-id=141981764;source-id=d7be8e12-187c-4f96-9d96-d87a17aa9ce9;badges=subscriber/24;badge-info=subscriber/27;color=#FF0000;flags=;user-type=;emotes=25:0-4 :nerixyz!nerixyz@nerixyz.tmi.twitch.tv PRIVMSG #pajlada :Kappa BTTVEmote BTTVGlobal 7TVEmote 7TVGlobal FFZEmote FFZGlobal BTTVTwitchDev 7TVTwitchDev FFZTwitchDev",
+  "text": [
+   "Kappa BTTVEmote BTTVGlobal 7TVEmote 7TVGlobal FFZEmote FFZGlobal BTTVTwitchDev 7TVTwitchDev FFZTwitchDev"
+  ],
+  "highlight": [
+   null
+  ]
+ },
+ "gifs1": {
+  "line": "@badge-info=subscriber/30;badges=broadcaster/1,subscriber/0;color=#033700;display-name=TwitchDev;emotes=;first-msg=0;flags=;gifs=0-33|joSNxeswxuc74Juo8X|https://media4.giphy.com/media/joSNxeswxuc74Juo8X/giphy.gif?cid=095d7a5dzizsiwgabonagkmigggv8v1spfai91ac3x0dsiy0&ep=v1_gifs_trending&rid=giphy.gif&ct=g;id=401abf17-7e99-45d6-9bdf-43934e839327;mod=0;returning-chatter=0;room-id=11148817;subscriber=1;tmi-sent-ts=1783632907018;turbo=0;user-id=141981764;user-type= :twitchdev!twitchdev@twitchdev.tmi.twitch.tv PRIVMSG #pajlada :[Y A Y Yes GIF by Djemilah Birnie]",
+  "text": [
+   "[Y A Y Yes GIF by Djemilah Birnie]"
+  ],
+  "highlight": [
+   null
+  ]
+ },
+ "reply-single": {
+  "line": "@tmi-sent-ts=1726690593888;subscriber=1;id=5e5f526a-5d60-4d81-800b-3b81b8a34c2c;room-id=11148817;user-id=129546453;display-name=nerixyz;badges=subscriber/24;badge-info=subscriber/27;color=#FF0000;flags=;user-type=;emotes=1902:11-15;reply-parent-display-name=nerixyz;reply-thread-parent-msg-id=d95d04a6-5c6a-476a-8dbd-7c6d3b3c277f;reply-thread-parent-user-login=nerixyz;reply-thread-parent-display-name=nerixyz;reply-parent-msg-body=a\\sKappa\\sBTTVEmote\\s😂\\sb;reply-parent-user-login=nerixyz;reply-parent-user-id=129546453;reply-thread-parent-user-id=129546453;reply-parent-msg-id=d95d04a6-5c6a-476a-8dbd-7c6d3b3c277f :nerixyz!nerixyz@nerixyz.tmi.twitch.tv PRIVMSG #pajlada :@nerixyz c Keepo FFZEmote 😭 d",
+  "text": [
+   "c Keepo FFZEmote 😭 d"
+  ],
+  "before": [
+   "@tmi-sent-ts=1726690560784;subscriber=1;id=d95d04a6-5c6a-476a-8dbd-7c6d3b3c277f;room-id=11148817;user-id=129546453;display-name=nerixyz;badges=subscriber/24;badge-info=subscriber/27;color=#FF0000;flags=;user-type=;emotes=25:2-6 :nerixyz!nerixyz@nerixyz.tmi.twitch.tv PRIVMSG #pajlada :a Kappa BTTVEmote 😂 b"
+  ],
+  "highlight": [
+   null
+  ]
+ },
+ "first-msg": {
+  "line": "@badge-info=subscriber/17;badges=subscriber/12,no_audio/1;color=#EBA2C0;display-name=jammehcow;emote-only=1;emotes=25:0-4;first-msg=1;flags=;id=9c2dd916-5a6d-4c1f-9fe7-a081b62a9c6b;mod=0;returning-chatter=0;room-id=11148817;subscriber=1;tmi-sent-ts=1662201093248;turbo=0;user-id=82674227;user-type= :jammehcow!jammehcow@jammehcow.tmi.twitch.tv PRIVMSG #pajlada :Kappa",
+  "text": [
+   "Kappa"
+  ],
+  "highlight": [
+   "#3c487f3f"
+  ]
+ },
+ "sub-first-time": {
+  "line": "@badges=subscriber/0,premium/1;color=#0000FF;display-name=byebyeheart;emotes=;id=fe390424-ab89-4c33-bb5a-53c6e5214b9f;login=byebyeheart;mod=0;msg-id=sub;msg-param-months=0;msg-param-sub-plan-name=Dakotaz;msg-param-sub-plan=Prime;room-id=39298218;subscriber=0;system-msg=byebyeheart\\sjust\\ssubscribed\\swith\\sTwitch\\sPrime!;tmi-sent-ts=1528190963670;turbo=0;user-id=131956000;user-type= :tmi.twitch.tv USERNOTICE #pajlada",
+  "text": [
+   "byebyeheart just subscribed with Twitch Prime!"
+  ],
+  "highlight": [
+   "#64c466ff"
+  ]
+ },
+ "sub-multi-month": {
+  "line": "@badge-info=subscriber/1;badges=subscriber/0;emotes=;msg-param-sub-plan=1000;msg-param-months=0;mod=0;login=foly__;room-id=11148817;flags=;user-id=441166175;msg-param-multimonth-tenure=0;msg-param-should-share-streak=0;system-msg=foly__\\ssubscribed\\sat\\sTier\\s1.;msg-id=sub;display-name=foly__;msg-param-sub-plan-name=Channel\\sSubscription\\s(k4sen);user-type=;id=327249bb-81bc-4f87-8b43-c05720a2dd64;msg-param-was-gifted=false;tmi-sent-ts=1728710962985;msg-param-cumulative-months=1;vip=0;color=;subscriber=1;msg-param-multimonth-duration=6 :tmi.twitch.tv USERNOTICE #pajlada",
+  "text": [
+   "foly__ subscribed at Tier 1 for 6 months in advance!"
+  ],
+  "highlight": [
+   "#64c466ff"
+  ]
+ },
+ "sub-multi-month-resub": {
+  "line": "@system-msg=calm__like_a_tom\\ssubscribed\\sat\\sTier\\s3.\\sThey've\\ssubscribed\\sfor\\s9\\smonths!;msg-param-cumulative-months=9;mod=0;msg-param-should-share-streak=0;msg-param-sub-plan-name=Executive\\sProducer;color=#0000FF;msg-param-months=0;msg-param-multimonth-duration=6;user-type=;flags=;msg-id=resub;user-id=609242230;room-id=11148817;msg-param-multimonth-tenure=0;msg-param-sub-plan=3000;emotes=;badge-info=subscriber/9;msg-param-was-gifted=false;id=4a6e270c-8cdb-46e9-b602-f8177a79d472;badges=subscriber/3009;display-name=calm__like_a_tom;tmi-sent-ts=1725938011176;login=calm__like_a_tom;vip=0;subscriber=1 :tmi.twitch.tv USERNOTICE #pajlada",
+  "text": [
+   "calm__like_a_tom subscribed at Tier 3 for 6 months in advance, reaching 9 months cumulatively so far!"
+  ],
+  "highlight": [
+   "#64c466ff"
+  ]
+ },
+ "sub-message": {
+  "line": "@badges=staff/1,broadcaster/1,turbo/1;color=#008000;display-name=ronni;emotes=;id=db25007f-7a18-43eb-9379-80131e44d633;login=ronni;mod=0;msg-id=resub;msg-param-months=6;msg-param-sub-plan=Prime;msg-param-sub-plan-name=Prime;room-id=11148817;subscriber=1;system-msg=ronni\\shas\\ssubscribed\\sfor\\s6\\smonths!;tmi-sent-ts=1507246572675;turbo=1;user-id=1337;user-type=staff :tmi.twitch.tv USERNOTICE #pajlada :Great stream -- keep it up!",
+  "text": [
+   "Great stream -- keep it up!"
+  ],
+  "highlight": [
+   "#64c466ff"
+  ]
+ },
+ "sub-gift": {
+  "line": "@badges=staff/1,premium/1;color=#0000FF;display-name=TWW2;emotes=;id=e9176cd8-5e22-4684-ad40-ce53c2561c5e;login=tww2;mod=0;msg-id=subgift;msg-param-months=1;msg-param-recipient-display-name=Mr_Woodchuck;msg-param-recipient-id=89614178;msg-param-recipient-name=mr_woodchuck;msg-param-sub-plan-name=House\\sof\\sNyoro~n;msg-param-sub-plan=1000;room-id=19571752;subscriber=0;system-msg=TWW2\\sgifted\\sa\\sTier\\s1\\ssub\\sto\\sMr_Woodchuck!;tmi-sent-ts=1521159445153;turbo=0;user-id=13405587;user-type=staff :tmi.twitch.tv USERNOTICE #pajlada",
+  "text": [
+   "TWW2 gifted a Tier 1 sub to Mr_Woodchuck!"
+  ],
+  "highlight": [
+   "#64c466ff"
+  ]
+ },
+ "sub-multi-month-gift-count": {
+  "line": "@badge-info=subscriber/32;badges=subscriber/3030,sub-gift-leader/2;color=#FF8EA3;display-name=iNatsuFN;emotes=;flags=;id=0d0decbd-b8f4-4e83-9e18-eca9cab69153;login=inatsufn;mod=0;msg-id=subgift;msg-param-gift-months=6;msg-param-goal-contribution-type=SUBS;msg-param-goal-current-contributions=881;msg-param-goal-target-contributions=900;msg-param-goal-user-contributions=1;msg-param-months=16;msg-param-origin-id=2524053421157386961;msg-param-recipient-display-name=kimmi_tm;msg-param-recipient-id=225806893;msg-param-recipient-user-name=kimmi_tm;msg-param-sender-count=334;msg-param-sub-plan-name=Channel\\sSubscription\\s(mxddy);msg-param-sub-plan=1000;room-id=210915729;subscriber=1;system-msg=iNatsuFN\\sgifted\\s6\\smonths\\sof\\sTier\\s1\\sto\\skimmi_tm.\\sThey've\\sgifted\\s334\\smonths\\sin\\sthe\\schannel!;tmi-sent-ts=1712034497332;user-id=218205938;user-type=;vip=0 :tmi.twitch.tv USERNOTICE #pajlada",
+  "text": [
+   "iNatsuFN gifted 6 months of a Tier 1 sub to kimmi_tm! They've gifted 334 months in the channel."
+  ],
+  "highlight": [
+   "#64c466ff"
+  ]
+ },
+ "sub-mysterygift": {
+  "line": "@tmi-sent-ts=1786927481355;id=db68f494-586b-4c14-8618-b855a718b0f5;room-id=641972806;user-id=180009949;login=ozdani;display-name=ozdani;badges=premium/1;badge-info=;color=#FF0000;flags=;user-type=;emotes=;msg-param-origin-id=10265598257004064115;msg-id=submysterygift;msg-param-sender-count=1;system-msg=ozdani\\sis\\sgifting\\s1\\sTier\\s1\\sSubs\\sto\\sKaiCenat's\\scommunity!\\sThey've\\sgifted\\sa\\stotal\\sof\\s1\\sin\\sthe\\schannel!;msg-param-mass-gift-count=1;msg-param-community-gift-id=10265598257004064115;msg-param-sub-plan=1000 :tmi.twitch.tv USERNOTICE #kaicenat",
+  "text": [
+   "ozdani is gifting 1 Tier 1 Subs to KaiCenat's community! They've gifted a total of 1 in the channel!"
+  ],
+  "highlight": [
+   "#64c466ff"
+  ]
+ },
+ "bitsbadge": {
+  "line": "@badge-info=subscriber/2;badges=subscriber/2,bits/1000;color=#FF4500;display-name=whoopiix;emotes=;flags=;id=d2b32a02-3071-4c52-b2ce-bc3716acdc44;login=whoopiix;mod=0;msg-id=bitsbadgetier;msg-param-threshold=1000;room-id=11148817;subscriber=1;system-msg=bits\\sbadge\\stier\\snotification;tmi-sent-ts=1594520403813;user-id=104252055;user-type= :tmi.twitch.tv USERNOTICE #pajlada",
+  "text": [
+   "whoopiix just earned a new 1K Bits badge!"
+  ],
+  "highlight": [
+   "#64c466ff"
+  ]
+ },
+ "raid": {
+  "line": "@badges=subscriber/24;login=nerixyz;msg-param-displayName=nerixyz;user-type=;tmi-sent-ts=1729626466361;system-msg=2\\sraiders\\sfrom\\snerixyz\\shave\\sjoined!;room-id=11148817;user-id=129546453;display-name=nerixyz;subscriber=1;historical=1;rm-received-ts=1729626466492;msg-id=raid;vip=0;id=7299b7bc-61ce-423c-85ce-8d651b56cce4;msg-param-login=nerixyz;color=#FF0000;mod=0;msg-param-viewerCount=2;flags=;msg-param-profileImageURL=https://static-cdn.jtvnw.net/jtv_user_pictures/e065218b-49df-459d-afd3-c6557870f551-profile_image-%s.png;emotes=;badge-info=subscriber/28 :tmi.twitch.tv USERNOTICE #pajlada",
+  "text": [
+   "2 raiders from nerixyz have joined!"
+  ],
+  "highlight": [
+   "#64c466ff"
+  ]
+ },
+ "announcement-blue": {
+  "line": "@tmi-sent-ts=1776510908780;subscriber=1;id=40a7aa20-5f3b-421c-8fd0-4d17c57ccc74;room-id=11148817;user-id=11148817;login=pajlada;display-name=pajlada;badges=broadcaster/1,subscriber/3072,partner/1;badge-info=subscriber/124;color=#CC44FF;flags=;user-type=;emotes=;msg-param-color=BLUE;msg-id=announcement;system-msg= :tmi.twitch.tv USERNOTICE #pajlada :blue announcement",
+  "text": [
+   "blue announcement"
+  ],
+  "highlight": [
+   "#646694ff"
+  ]
+ },
+ "mod-streak": {
+  "line": "@id=090939a1-18a5-4370-9066-b4f56512c320;badges=moderator/1,subscriber/12,glitchcon2020/1;tmi-sent-ts=1780134274460;color=#FF7F50;system-msg=has\\sbeen\\sa\\smoderator\\sfor\\s18\\smonths!;login=jcrouzer;rm-received-ts=1780134274566;user-id=44850681;msg-param-months=18;room-id=11148817;subscriber=1;display-name=JCRouzer;mod=1;flags=;msg-id=modiversary;user-type=mod;badge-info=subscriber/20;emotes=;historical=1;vip=0 :tmi.twitch.tv USERNOTICE #pajlada :I don't know what this looks like but new thing to celebrate the indentured servitude! I'm celebrating my 18 month Mod Anniversary!",
+  "text": [
+   "I don't know what this looks like but new thing to celebrate the indentured servitude! I'm celebrating my 18 month Mod Anniversary!",
+   "JCRouzer has been a moderator for 18 months!"
+  ],
+  "highlight": [
+   "#460082ff",
+   "#460082ff"
+  ]
+ },
+ "watch-streak": {
+  "line": "@login=imrlazyi;tmi-sent-ts=1780141763360;msg-id=viewermilestone;id=5f360c15-db41-439a-83fd-2e2dbcdebada;msg-param-copoReward=450;emotes=;flags=;color=#FF4500;mod=0;historical=1;user-type=;display-name=IMrLazyI;system-msg=IMrLazyI\\swatched\\s10\\sconsecutive\\sstreams\\sand\\ssparked\\sa\\swatch\\sstreak!;badges=subscriber/3,hello_neighbor_1/1;room-id=11148817;badge-info=subscriber/5;user-id=55530653;subscriber=1;vip=0;msg-param-value=10;msg-param-id=c3b94206-f875-4153-9c1e-112d9e650d4e;msg-param-category=watch-streak;rm-received-ts=1780141768602 :tmi.twitch.tv USERNOTICE #pajlada 🫣",
+  "text": [
+   "🫣"
+  ],
+  "highlight": [
+   "#460082ff"
+  ]
+ },
+ "watch-streak-no-msg": {
+  "line": "@badges=subscriber/3,sub-gifter/5;mod=0;historical=1;subscriber=1;flags=;color=#BE0000;rm-received-ts=1780143568293;msg-id=viewermilestone;emotes=;msg-param-id=8f04affa-bab5-4d50-81b9-40f97bff86bb;badge-info=subscriber/3;system-msg=club_reg\\swatched\\s15\\sconsecutive\\sstreams\\sand\\ssparked\\sa\\swatch\\sstreak!;id=12265c31-d7c1-4344-9afd-894b3c290bc9;display-name=club_reg;vip=0;user-type=;msg-param-value=15;msg-param-category=watch-streak;msg-param-copoReward=450;login=club_reg;user-id=28392974;tmi-sent-ts=1780143566057;room-id=11148817 :tmi.twitch.tv USERNOTICE #pajlada",
+  "text": [
+   "club_reg watched 15 consecutive streams and sparked a watch streak!"
+  ],
+  "highlight": [
+   "#460082ff"
+  ]
+ },
+ "redeemed-highlight": {
+  "line": "@tmi-sent-ts=1726662616942;subscriber=1;id=c5a927a2-1f68-41f7-9137-809a37e58e61;room-id=11148817;user-id=129546453;display-name=nerixyz;badges=subscriber/24;badge-info=subscriber/27;color=#FF0000;flags=;user-type=;emotes=1:21-22;msg-id=highlighted-message :nerixyz!nerixyz@nerixyz.tmi.twitch.tv PRIVMSG #pajlada :BTTVGlobal highlight :)",
+  "text": [
+   "BTTVGlobal highlight :)"
+  ],
+  "highlight": [
+   "#3c1c7e8d"
+  ]
+ },
+ "reward-unknown": {
+  "line": "@tmi-sent-ts=1726662961590;subscriber=1;id=4d409401-f692-4dd1-9295-f21350f86860;room-id=11148817;user-id=129546453;display-name=nerixyz;badges=subscriber/24;badge-info=subscriber/27;color=#FF0000;flags=;user-type=;emotes=;custom-reward-id=3a02deb3-626e-4d8e-adde-226c90bbbb84 :nerixyz!nerixyz@nerixyz.tmi.twitch.tv PRIVMSG #pajlada :reward 2",
+  "text": [
+   "reward 2"
+  ],
+  "highlight": [
+   "#3c1c7e8d"
+  ]
+ },
+ "timeout": {
+  "line": "@tmi-sent-ts=1729628658012;rm-received-ts=1729628658106;historical=1;ban-duration=1;room-id=11148817;target-user-id=129546453 :tmi.twitch.tv CLEARCHAT #pajlada nerixyz",
+  "text": [
+   "nerixyz has been timed out for 1s. "
+  ],
+  "highlight": [
+   null
+  ]
+ },
+ "clearchat": {
+  "line": "@room-id=11148817;rm-received-ts=1729627607652;tmi-sent-ts=1729627607545;historical=1 :tmi.twitch.tv CLEARCHAT #pajlada",
+  "text": [
+   "Chat has been cleared by a moderator. "
+  ],
+  "highlight": [
+   null
+  ]
+ },
+ "clearmsg-truncated": {
+  "line": "@rm-received-ts=1757929422007;login=kooby_;room-id=111448817;tmi-sent-ts=1757929421924;target-msg-id=ee436bee-aaac-49db-9a87-755c29105f6a :tmi.twitch.tv CLEARMSG #pajlada :Hello! its me Winston! Go to your fridge and stuff your big belly with food. I need you big and fat. FAT. FATTER. FATTER... FATTER! I need you to gain weight and get bulbous.",
+  "text": [
+   "A message from kooby_ was deleted: Hello! its me Winston! Go to your fridge and stuff…"
+  ],
+  "before": [
+   "@tmi-sent-ts=1757929410864;user-type=;room-id=11148817;mod=0;user-id=71642781;flags=;rm-received-ts=1757929411035;historical=1;subscriber=0;display-name=KOOBY_;id=ee436bee-aaac-49db-9a87-755c29105f6a;badge-info=;color=#B9CCED;emotes=;turbo=0;rm-deleted=1;first-msg=0;returning-chatter=0;badges=no_audio/1 :kooby_!kooby_@kooby_.tmi.twitch.tv PRIVMSG #pajlada :Hello! its me Winston! Go to your fridge and stuff your big belly with food. I need you big and fat. FAT. FATTER. FATTER... FATTER! I need you to gain weight and get bulbous."
+  ],
+  "highlight": [
+   null
+  ]
+ },
+ "rm-deleted": {
+  "line": "@id=3dc39240-0798-4103-8c3c-51e1a9a567a3;first-msg=0;historical=1;rm-received-ts=1726600627161;color=#FF0000;badges=subscriber/24;turbo=0;room-id=11148817;flags=;mod=0;returning-chatter=0;rm-deleted=1;emotes=25:9-13;tmi-sent-ts=1726600626982;subscriber=1;user-id=129546453;display-name=nerixyz;badge-info=subscriber/27;user-type= :nerixyz!nerixyz@nerixyz.tmi.twitch.tv PRIVMSG #pajlada :7TVEmote Kappa my7TVEmote hi 7TVEmote❤",
+  "text": [
+   "7TVEmote Kappa my7TVEmote hi 7TVEmote❤"
+  ],
+  "highlight": [
+   null
+  ]
+ },
+ "sub-shared-chat": {
+  "line": "@user-id=818265505;source-room-id=39317849;mod=0;subscriber=1;msg-param-was-gifted=false;vip=0;msg-param-months=0;tmi-sent-ts=1729257926126;msg-param-streak-months=4;msg-param-cumulative-months=6;badge-info=subscriber/6;flags=;id=5fca3f42-9eb6-46c2-a321-57ad9508b976;source-msg-id=resub;badges=subscriber/6;login=gulgarius;system-msg=Gulgarius\\ssubscribed\\sat\\sTier\\s1.\\sThey've\\ssubscribed\\sfor\\s6\\smonths,\\scurrently\\son\\sa\\s4\\smonth\\sstreak!;display-name=Gulgarius;msg-param-sub-plan-name=Join\\sthe\\sLowkoTV\\sfamily!\\s;rm-received-ts=1729257926266;source-id=5fca3f42-9eb6-46c2-a321-57ad9508b976;msg-param-sub-plan=1000;user-type=;msg-param-multimonth-duration=4;room-id=11148817;msg-param-should-share-streak=1;msg-param-multimonth-tenure=3;source-badge-info=subscriber/6;source-badges=subscriber/6;msg-id=resub;emotes=;color=;historical=1 :tmi.twitch.tv USERNOTICE #pajlada",
+  "text": [],
+  "highlight": []
+ },
+ "shared-chat-announcement": {
+  "line": "@badge-info=;badges=staff/1,raging-wolf-helm/1;color=#DAA520;display-name=lahoooo;emotes=;flags=;id=01cd601f-bc3f-49d5-ab4b-136fa9d6ec22;login=lahoooo;mod=0;msg-id=sharedchatnotice;msg-param-color=PRIMARY;room-id=11148817;source-badge-info=;source-badges=staff/1,moderator/1,bits-leader/1;source-id=4083dadc-9f20-40f9-ba92-949ebf6bc294;source-msg-id=announcement;source-room-id=1025594235;subscriber=0;system-msg=;tmi-sent-ts=1726118378465;user-id=612865661;user-type=staff;vip=0 :tmi.twitch.tv USERNOTICE #pajlada :hi this is an announcement from 1",
+  "text": [
+   "hi this is an announcement from 1"
+  ],
+  "highlight": [
+   "#64ff66ed"
+  ]
+ },
+ "shared-chat-moderator-external-channel": {
+  "line": "@tmi-sent-ts=1729627237027;id=3e0750f7-541e-4f7c-8fec-4f943bfd84a3;room-id=11148817;user-id=100229878;display-name=nuuls;badges=bits/100;badge-info=;color=#00FF7F;flags=5-8:P.3;user-type=;emotes=;source-only=0;source-badge-info=subscriber/52;source-id=0dd9957e-6140-498f-a6e8-e62d1b43dfe7;source-room-id=22484632;source-badges=moderator/1,subscriber/48 :nuuls!nuuls@nuuls.tmi.twitch.tv PRIVMSG #pajlada :I'm a mod in a shared channel",
+  "text": [
+   "I'm a mod in a shared channel"
+  ],
+  "highlight": [
+   null
+  ]
+ },
+ "mentions": {
+  "line": "@tmi-sent-ts=1726678643417;subscriber=1;id=49f33e31-101f-4b03-bfc4-4b8252d0c09c;room-id=11148817;user-id=129546453;display-name=nerixyz;badges=subscriber/24;badge-info=subscriber/27;color=#FF0000;flags=;user-type=;emotes= :nerixyz!nerixyz@nerixyz.tmi.twitch.tv PRIVMSG #pajlada :@~ @TwitchDev @UserColor!",
+  "text": [
+   "@~ @TwitchDev @UserColor!"
+  ],
+  "highlight": [
+   null
+  ]
+ },
+ "username-localized2": {
+  "line": "@tmi-sent-ts=1726916057144;subscriber=1;id=3ad26770-7299-4261-ab9b-24f410944517;room-id=11148817;user-id=117166826;display-name=testaccount_420;badges=subscriber/24;badge-info=subscriber/27;color=#FF0000;flags=;user-type=mod;emotes= :testaccount_420!testaccount_420@testaccount_420.tmi.twitch.tv PRIVMSG #pajlada :username",
+  "text": [
+   "username"
+  ],
+  "highlight": [
+   null
+  ]
+ },
+ "gigantified-emote": {
+  "line": "@badge-info=subscriber/80;badges=broadcaster/1,subscriber/3072,partner/1;color=#CC44FF;display-name=pajlada;emotes=25:0-4,9-13;first-msg=0;flags=;id=44f85d39-b5fb-475d-8555-f4244f2f7e82;mod=0;msg-id=gigantified-emote-message;returning-chatter=0;room-id=11148817;subscriber=1;tmi-sent-ts=1662204423418;turbo=0;user-id=11148817;user-type= :pajlada!pajlada@pajlada.tmi.twitch.tv PRIVMSG #pajlada :Kappa hi Kappa",
+  "text": [
+   "Kappa hi Kappa"
+  ],
+  "highlight": [
+   "#3c1c7e8d"
+  ]
+ },
+ "badges": {
+  "line": "@tmi-sent-ts=1726764056444;subscriber=1;id=546c42a6-21d0-4f3d-a6a0-c77f78d7b131;room-id=11148817;user-id=123456;display-name=badgy;badges=subscriber/24;badge-info=subscriber/27;color=#FF0000;flags=;user-type=;emotes= :badgy!badgy@badgy.tmi.twitch.tv PRIVMSG #pajlada :badge",
+  "text": [
+   "badge"
+  ],
+  "highlight": [
+   null
+  ]
+ },
+ "social-media-badge1": {
+  "line": "@room-id=169185650;user-type=;badge-info=;flags=;emotes=;vip=0;color=#FF4500;id=b468ef1c-f072-4ef9-a620-d7c4bdb8832f;badges=social-sharing/1;mod=0;msg-param-current-badge-level=1;user-id=216501643;display-name=Gunny_Q;msg-id=socialsharingbadge;login=gunny_q;tmi-sent-ts=1775444557100;subscriber=0;system-msg=Unlocked\\sa\\ssocial\\ssharing\\sbadge :tmi.twitch.tv USERNOTICE #robcdee :Wooohooo, I got a social media badge! or another one",
+  "text": [
+   "Wooohooo, I got a social media badge! or another one",
+   "Gunny_Q earned a Level 1 Social Media Badge!"
+  ],
+  "highlight": [
+   "#64c466ff",
+   "#64c466ff"
+  ]
+ },
+ "no-tags": {
+  "line": "@tmi-sent-ts=1726764056444 :jammehcow!jammehcow@jammehcow.tmi.twitch.tv PRIVMSG #pajlada :Kappa",
+  "text": [
+   "Kappa"
+  ],
+  "highlight": [
+   null
+  ]
+ }
+}

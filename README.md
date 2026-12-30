@@ -2,7 +2,7 @@
 
 An [IINA](https://iina.io) plugin that shows live Twitch and Kick chat in IINA's sidebar, beside the video.
 
-**Status:** prototype. It checks that the approach works inside IINA; it is not a usable chat yet.
+**Status:** Twitch chat works read-only, without a login: history, Twitch, 7TV, BetterTTV and FrankerFaceZ emotes, badges, deletions, highlights and ignored words. Kick chat and sending messages are not built yet.
 
 ## Requirements
 
@@ -15,6 +15,7 @@ An [IINA](https://iina.io) plugin that shows live Twitch and Kick chat in IINA's
 npm install
 npm run check   # type check and unit tests
 npm run build   # writes dist/iina-stream-chat.iinaplugin
+npm run preview # writes dist/preview/index.html with every look and theme side by side
 npm run link    # symlinks the build into IINA's plugins folder
 ```
 
@@ -30,7 +31,7 @@ The plugin reads the channel from the URL IINA is playing. If a launcher pipes t
 
 ## Credits
 
-Chat behavior follows [Chatterino](https://github.com/Chatterino/chatterino2) and [Chatterino7](https://github.com/SevenTV/chatterino7) (MIT).
+Chat behavior follows [Chatterino](https://github.com/Chatterino/chatterino2) and [Chatterino7](https://github.com/SevenTV/chatterino7) (MIT). See [THIRD_PARTY.md](THIRD_PARTY.md) for the ported parts.
 
 ## License
 

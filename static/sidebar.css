@@ -1,29 +1,200 @@
-:root { color-scheme: dark; }
+/* Chatterino look. Colors come from Chatterino7's Dark and Light themes. */
+:root {
+  --background: #191919;
+  --text: #ffffff;
+  --muted: #8c7f7f;
+  --link: #4286f4;
+  --overlay: rgba(25, 25, 25, 0.6);
+  --control: #2b2b2b;
+  --border: #3c3c3c;
+  --accent: #00aeef;
+  --font-size: 16px;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --background: #e6e6e6;
+  --text: #000000;
+  --overlay: rgba(230, 230, 230, 0.6);
+  --control: #f4f4f4;
+  --border: #bdbdbd;
+  color-scheme: light;
+}
+
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
 body {
   display: flex;
   flex-direction: column;
-  background: #191919;
-  color: #fff;
-  font: 13px/1.4 "Helvetica Neue", sans-serif;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--text);
+  font: 13px -apple-system, sans-serif;
+  cursor: default;
 }
-dl {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 2px 10px;
-  margin: 0;
-  padding: 8px;
-  background: #2e2e2e;
+
+button, input, select {
+  font: inherit;
+  color: inherit;
+  background: var(--control);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 3px 8px;
 }
-dt { color: #aaa; }
-dd { margin: 0; }
+button:hover { border-color: var(--muted); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.error { color: #f04747; margin: 4px 0 0; }
+.error:empty { display: none; }
+
+#bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+}
+#title {
+  flex: 1;
+  overflow: hidden;
+  padding: 0 4px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#bar button { padding: 4px; border-color: transparent; background: none; line-height: 0; }
+#bar button:hover, #bar button.active { background: var(--control); }
+#bar svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
+
+#hint { display: flex; align-items: center; gap: 8px; padding: 8px; background: var(--control); border-bottom: 1px solid var(--border); }
+#hint span { flex: 1; }
+#hint button { white-space: nowrap; }
+
+#main { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+#empty { padding: 12px; }
+#notice { margin: 0 0 8px; }
+#notice:empty { display: none; }
+#form { display: flex; gap: 6px; }
+#input { flex: 1; min-width: 0; }
+
 #chat {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  padding: 6px 8px;
+  overflow: hidden auto;
+  overflow-anchor: none;
+  outline: none;
+  font: var(--font-size) / 1.2 "Helvetica Neue", Helvetica, sans-serif;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#jump {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.row {
+  position: relative;
+  padding: 4px 8px;
   overflow-wrap: anywhere;
 }
-form { padding: 8px; }
-input { width: 100%; padding: 6px; font: inherit; }
+.row.highlighted { background: linear-gradient(var(--highlight), var(--highlight)); }
+/* Dimmed like in Chatterino: a layer in the background's color over the message. */
+.row.disabled::after, .row.recent::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--overlay);
+  pointer-events: none;
+}
+.row.system, .header, .time { color: var(--muted); }
+.header { font-weight: 500; }
+.time { font-size: 0.8em; font-variant-numeric: tabular-nums; }
+.name { font-weight: bold; }
+.name.paint {
+  color: transparent !important;
+  background-clip: text;
+  -webkit-background-clip: text;
+  background-size: 100% 100%;
+}
+.mention { font-weight: bold; }
+.link { color: var(--link); cursor: pointer; }
+.link:hover { text-decoration: underline; }
+.reply {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.8em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reply .quote { color: var(--text); }
+
+.badge { width: auto; height: 18px; border-radius: 2px; vertical-align: middle; }
+.emoji { height: 1.4em; vertical-align: middle; margin: -2px 0; }
+.emote { display: inline-grid; place-items: center; vertical-align: middle; margin: -2px 0; }
+.emote > * { grid-area: 1 / 1; }
+.emote.big { zoom: 4; }
+.gif { display: block; margin-top: 4px; max-width: 100%; }
+
+#settings { flex: 1; min-height: 0; overflow: hidden auto; padding: 4px 12px 16px; }
+#settings h2 { margin: 16px 0 6px; font-size: 14px; }
+#settings h3 { margin: 12px 0 4px; font-size: 13px; }
+.check, .field { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.check input { margin: 0; }
+.field { justify-content: space-between; }
+.field input[type="number"] { width: 72px; }
+.field select { max-width: 55%; }
+.hint { margin: 0 0 6px; color: var(--muted); }
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-bottom: 6px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.item > input[type="text"], .item > select { flex: 1; min-width: 100px; }
+.item > .check, .item > .field { flex-basis: 100%; }
+.item .field input { flex: 1; min-width: 0; }
+.item input[type="color"] { width: 32px; height: 24px; padding: 1px; }
+.item .remove { order: 1; margin-left: auto; }
+.item .error { order: 2; flex-basis: 100%; }
+.flags { display: flex; flex-wrap: wrap; gap: 0 12px; flex-basis: 100%; }
+.reset { margin-top: 20px; }
+
+/* Twitch look: the same page with twitch.tv's colors, font and spacing. */
+:root[data-look="twitch"] {
+  --background: #18181b;
+  --text: #efeff1;
+  --muted: #adadb8;
+  --link: #bf94ff;
+  --overlay: rgba(24, 24, 27, 0.6);
+  --control: #2f2f35;
+  --border: #35353b;
+  --accent: #9147ff;
+}
+:root[data-look="twitch"][data-theme="light"] {
+  --background: #ffffff;
+  --text: #0e0e10;
+  --muted: #53535f;
+  --link: #5c16c5;
+  --overlay: rgba(255, 255, 255, 0.6);
+  --control: #efeff1;
+  --border: #dedee3;
+}
+[data-look="twitch"] #chat {
+  font: calc(var(--font-size) * 0.8125) / 1.54 Inter, Roobert, "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+[data-look="twitch"] .row { padding: 5px 10px; margin: 0 10px; border-radius: 4px; }
+[data-look="twitch"] .row:hover { background-color: color-mix(in srgb, var(--muted) 18%, transparent); }
+[data-look="twitch"] .row.highlighted {
+  background: color-mix(in srgb, var(--highlight) 40%, transparent);
+  box-shadow: inset 4px 0 var(--highlight);
+}
+/* twitch.tv does not dim older messages. */
+[data-look="twitch"] .row.recent::before { content: none; }
+[data-look="twitch"] .mention { font-weight: 600; }
+[data-look="twitch"] .time, [data-look="twitch"] .reply { font-size: 0.92em; }
