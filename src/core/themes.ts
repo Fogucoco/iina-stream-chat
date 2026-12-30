@@ -247,7 +247,7 @@ export function parseTheme(value: any): Theme | null {
   if (!Object.values(LAYOUTS).some(({ lineHeight }) => lineHeight === layout.lineHeight)) layout.lineHeight = LAYOUTS.twitch.lineHeight;
 
   const name = typeof value.name === "string" ? value.name.trim().slice(0, NAME_LENGTH) : "";
-  const id = typeof value.id === "string" && value.id.startsWith("custom-") ? value.id : newId();
+  const id = typeof value.id === "string" && /^custom-[a-z0-9]{1,40}$/.test(value.id) ? value.id : newId();
   return {
     id, name: name || "Theme",
     colors: { dark: found.dark ?? BASIC_COLORS.dark, light: found.light ?? BASIC_COLORS.light },
@@ -273,7 +273,19 @@ export const copyTheme = (theme: Theme, themes: Theme[]): Theme =>
 export const newTheme = (name: string, themes: Theme[]): Theme =>
   copyTheme({ id: "", name, colors: BASIC_COLORS, modes: [...MODES], layout: { ...LAYOUTS.twitch, font: "system" } }, themes);
 
-export const exportTheme = ({ id: _, ...theme }: Theme): string => JSON.stringify(theme, null, 2);
+/** Includes the id, so that importing the theme again updates it instead of adding a second one. */
+export const exportTheme = (theme: Theme): string => JSON.stringify(theme, null, 2);
+
+/** Adds imported themes. One with a known id replaces that theme; a new one gets a free name. */
+export function mergeThemes(themes: Theme[], imported: Theme[]): Theme[] {
+  const merged = [...themes];
+  for (const theme of imported) {
+    const index = merged.findIndex(({ id }) => id === theme.id);
+    if (index >= 0) merged[index] = theme;
+    else merged.push({ ...theme, name: freeName(theme.name, merged) });
+  }
+  return merged;
+}
 
 /** Reads an exported theme. Null if the text is not one. */
 export function readTheme(text: string): Theme | null {

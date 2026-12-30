@@ -3,7 +3,8 @@ import { randomColor, readableColor } from "../src/core/color";
 import { compileRule, makeHighlighter } from "../src/core/highlights";
 import { formatDuration, formatTime, languageOf, translator } from "../src/core/i18n";
 import { makeIgnoreRules } from "../src/core/ignores";
-import { DEFAULT_SETTINGS, parseSettings, type EventHighlight, type Settings } from "../src/core/settings";
+import { DEFAULT_SETTINGS, exportSettings, parseSettings, readSettings, type EventHighlight, type Settings } from "../src/core/settings";
+import { newTheme } from "../src/core/themes";
 
 const rule = { regex: false, caseSensitive: false };
 
@@ -103,6 +104,39 @@ describe("settings", () => {
   it("keeps saved values", () => {
     const saved = { ...DEFAULT_SETTINGS, chatFontSize: 20, ignorePhrases: [{ ...rule, pattern: "x", block: true, replacement: "" }] };
     expect(parseSettings(JSON.stringify(saved))).toEqual(saved);
+  });
+});
+
+describe("settings as text", () => {
+  const theme = { ...newTheme("Mine", []), id: "custom-1" };
+  const mine: Settings = { ...DEFAULT_SETTINGS, chatFontSize: 20, themes: [theme], darkTheme: theme.id, edgeHintSeen: true };
+
+  it("brings settings and themes to another Mac, without duplicates the second time", () => {
+    const text = exportSettings(mine, true, null);
+    expect(text).not.toContain("edgeHintSeen");
+    const once = readSettings(text)!.apply(DEFAULT_SETTINGS, true);
+    expect(once).toEqual({ ...mine, edgeHintSeen: false });
+    expect(readSettings(text)!.apply(once, true)).toEqual(once);
+  });
+
+  it("can leave themes out on either side, keeping the themes in use", () => {
+    const current = { ...DEFAULT_SETTINGS, darkTheme: "kick" };
+    expect(readSettings(exportSettings(mine, false, null))!.themes).toEqual([]);
+    for (const [text, withThemes] of [[exportSettings(mine, false, null), true], [exportSettings(mine, true, null), false]] as const) {
+      expect(readSettings(text)!.apply(current, withThemes)).toEqual({ ...current, chatFontSize: 20 });
+    }
+  });
+
+  it("brings watch times only if they were exported", () => {
+    const times = { totals: { "twitch/a": 9 }, days: { "2026-01-01": { "twitch/a": 9 } } };
+    const text = exportSettings(mine, true, times);
+    expect(readSettings(text)!.watchTime).toEqual(times);
+    expect(readSettings(text)!.apply(DEFAULT_SETTINGS, true)).not.toHaveProperty("watchTime");
+    expect(readSettings(exportSettings(mine, true, null))!.watchTime).toBeNull();
+  });
+
+  it("rejects other text", () => {
+    for (const text of ["", "oops", "null", "[]", "5", JSON.stringify(theme)]) expect(readSettings(text)).toBeNull();
   });
 });
 

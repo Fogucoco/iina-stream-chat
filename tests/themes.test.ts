@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, parseSettings } from "../src/core/settings";
 import {
-  brightnessOf, BUILT_IN_THEMES, colorsFor, contrast, copyTheme, exportTheme, findTheme, MODES, newTheme, parseColor, parseTheme,
+  brightnessOf, BUILT_IN_THEMES, colorsFor, contrast, copyTheme, exportTheme, findTheme, mergeThemes, MODES, newTheme, parseColor, parseTheme,
   readTheme, resolveColors, themesFor, themeStyle, withColor,
 } from "../src/core/themes";
 
@@ -31,12 +31,21 @@ describe("themes", () => {
     expect(withColor(own, "link", undefined).link).toBeUndefined();
   });
 
-  it("exports and imports a theme under a free name and a new id", () => {
+  it("copies a theme under a free name and a new id", () => {
     const copy = copyTheme(twitch, []);
     expect(copy.name).toBe("Twitch 2");
-    const imported = copyTheme(readTheme(exportTheme(copy))!, [copy]);
+    const imported = copyTheme(copy, [copy]);
     expect(imported).toEqual({ ...copy, id: imported.id, name: "Twitch 3" });
     expect(imported.id).not.toBe(copy.id);
+  });
+
+  it("recognizes an imported theme by its id", () => {
+    const mine = copyTheme(twitch, []);
+    const changed = readTheme(exportTheme({ ...mine, name: "Changed" }))!;
+    expect(mergeThemes([mine], [changed])).toEqual([changed]);
+    const other = { ...mine, id: "custom-other" };
+    expect(mergeThemes([mine], [other]).map(({ name }) => name)).toEqual(["Twitch 2", "Twitch 3"]);
+    expect(readTheme(JSON.stringify({ ...mine, id: "twitch" }))!.id).toMatch(/^custom-/);
   });
 
   it("rejects what is not a theme and repairs bad values", () => {

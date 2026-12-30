@@ -3,6 +3,7 @@ import { channelFromPlayback } from "../core/channel";
 import { languageOf, translator } from "../core/i18n";
 import { channelId, type KickRequest, type ToMain, type ToPage } from "../core/protocol";
 import { parseSettings } from "../core/settings";
+import { mergeStats, parseStats, type WatchStats } from "../core/watchStats";
 import { WatchTime } from "./watchTime";
 
 const { core, event, http, menu, mpv, preferences, sidebar, standaloneWindow, utils } = iina;
@@ -37,12 +38,26 @@ function playback(): ToPage["playback"] {
   return { playing: Boolean(path), channel: channelFromPlayback(path, mpv.getString("script-opts")) };
 }
 
+function readJson(value: unknown): unknown {
+  try {
+    return JSON.parse(String(value));
+  } catch {
+    return null;
+  }
+}
+
+const readStats = (): WatchStats =>
+  parseStats({ totals: readJson(preferences.get("watchTimes")), days: readJson(preferences.get("watchDays")) });
+
+function writeStats({ totals, days }: WatchStats, toDisk: boolean): void {
+  preferences.set("watchDays", JSON.stringify(days));
+  preferences.set("watchTimes", JSON.stringify(totals));
+  if (toDisk) preferences.sync();
+}
+
 const watchTime = new WatchTime({
-  read: () => String(preferences.get("watchTimes") ?? "{}"),
-  write: (json, toDisk) => {
-    preferences.set("watchTimes", json);
-    if (toDisk) preferences.sync();
-  },
+  read: readStats,
+  write: writeStats,
   onChange: sendWatched,
 });
 
@@ -144,6 +159,17 @@ function setUpSidebar(): void {
       (response) => post("kickAnswer", { id: request.id, json: response.data }),
       () => post("kickAnswer", { id: request.id, json: null }),
     );
+  });
+  const sendStats = () => post("stats", readStats());
+  listen("askStats", sendStats);
+  listen("importStats", ({ json }) => {
+    writeStats(mergeStats(readStats(), parseStats(readJson(json))), true);
+    sendStats();
+    sendWatched();
+  });
+  listen("resetStats", () => {
+    watchTime.reset();
+    sendStats();
   });
   listen("settings", ({ json }) => {
     preferences.set("settings", json);

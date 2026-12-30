@@ -1,12 +1,14 @@
+import { addTime, dayKey, type WatchStats } from "../core/watchStats";
+
 const TICK_MS = 10_000;
 /** The Mac slept, or IINA was suspended: a longer gap between two ticks is not watching. */
 const MAX_STEP_MS = 2 * TICK_MS;
 const SYNC_TICKS = 6;
 
 interface WatchTimeOptions {
-  /** Seconds by channel, as JSON. All IINA windows share it. */
-  read(): string;
-  write(json: string, toDisk: boolean): void;
+  /** All IINA windows share the times. */
+  read(): WatchStats;
+  write(stats: WatchStats, toDisk: boolean): void;
   onChange(): void;
 }
 
@@ -22,17 +24,16 @@ export class WatchTime {
 
   constructor(private readonly options: WatchTimeOptions) {}
 
-  private totals(): Record<string, number> {
-    try {
-      const totals = JSON.parse(this.options.read());
-      return totals && typeof totals === "object" ? totals : {};
-    } catch {
-      return {};
-    }
+  get total(): number {
+    return this.options.read().totals[this.channel] ?? 0;
   }
 
-  get total(): number {
-    return Number(this.totals()[this.channel]) || 0;
+  /** Forgets everything, the current stream's time too. */
+  reset(): void {
+    this.last = Date.now();
+    this.session = 0;
+    this.options.write({ totals: {}, days: {} }, true);
+    this.options.onChange();
   }
 
   /** `channel` is like "twitch/name", or empty. */
@@ -70,8 +71,6 @@ export class WatchTime {
     this.last = now;
     if (!this.channel) return;
     this.session += seconds;
-    const totals = this.totals();
-    totals[this.channel] = Math.round(((Number(totals[this.channel]) || 0) + seconds) * 10) / 10;
-    this.options.write(JSON.stringify(totals), toDisk);
+    this.options.write(addTime(this.options.read(), this.channel, seconds, dayKey(new Date(now))), toDisk);
   }
 }

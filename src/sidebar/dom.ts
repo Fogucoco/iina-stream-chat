@@ -28,3 +28,24 @@ export function confirmButton(label: string, question: string, act: () => void):
   };
   return button;
 }
+
+const COPIED_MS = 1500;
+
+/** Copies all text of a field. The page has no access to the newer clipboard API everywhere. */
+export function copyButton(field: HTMLTextAreaElement, label: string, done: string): HTMLButtonElement {
+  const button = make("button", { type: "button", textContent: label });
+  button.onclick = () => {
+    field.select();
+    if (!document.execCommand("copy")) return;
+    button.textContent = done;
+    setTimeout(() => (button.textContent = label), COPIED_MS);
+  };
+  return button;
+}
+
+/** The top of a page inside the settings: a way back and a title. */
+export function pageBar(backTo: string, goBack: () => void, title: HTMLElement): HTMLElement {
+  const back = make("button", { type: "button", textContent: `‹ ${backTo}` });
+  back.onclick = goBack;
+  return make("div", { className: "themeBar" }, back, title);
+}

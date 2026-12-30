@@ -1,15 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { WatchStats } from "../src/core/watchStats";
 import { WatchTime } from "../src/main/watchTime";
 
 describe("watch time", () => {
-  let saved = "{}";
-  const write = vi.fn((json: string) => void (saved = json));
+  let saved: WatchStats;
+  const write = vi.fn((stats: WatchStats) => void (saved = stats));
   const create = () => new WatchTime({ read: () => saved, write, onChange: () => {} });
 
   beforeEach(() => {
     vi.useFakeTimers();
     write.mockClear();
-    saved = "{}";
+    saved = { totals: {}, days: {} };
   });
 
   it("counts the session and the total, but not pauses", () => {
@@ -36,7 +37,7 @@ describe("watch time", () => {
     expect([time.session, time.total]).toEqual([0, 30]);
     vi.advanceTimersByTime(10_000);
     expect([time.session, time.total]).toEqual([10, 40]);
-    expect(JSON.parse(saved)).toEqual({ "twitch/a": 40, "kick/b": 10 });
+    expect(saved.totals).toEqual({ "twitch/a": 40, "kick/b": 10 });
   });
 
   it("does not count the time while the Mac slept", () => {
@@ -48,8 +49,27 @@ describe("watch time", () => {
     expect(time.session).toBeLessThanOrEqual(20);
   });
 
-  it("adds up the time of two windows and survives damaged data", () => {
-    saved = "oops";
+  it("puts the time after midnight on the next day", () => {
+    vi.setSystemTime(new Date(2026, 0, 1, 23, 59, 45));
+    const time = create();
+    time.setChannel("twitch/a");
+    time.setRunning(true);
+    vi.advanceTimersByTime(30_000);
+    expect(saved.days).toEqual({ "2026-01-01": { "twitch/a": 10 }, "2026-01-02": { "twitch/a": 20 } });
+  });
+
+  it("starts from zero after a reset", () => {
+    const time = create();
+    time.setChannel("twitch/a");
+    time.setRunning(true);
+    vi.advanceTimersByTime(25_000);
+    time.reset();
+    expect([time.session, time.total]).toEqual([0, 0]);
+    vi.advanceTimersByTime(5_000);
+    expect([time.session, time.total]).toEqual([5, 5]);
+  });
+
+  it("adds up the time of two windows", () => {
     const [one, two] = [create(), create()];
     for (const time of [one, two]) {
       time.setChannel("twitch/a");

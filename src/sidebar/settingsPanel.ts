@@ -1,11 +1,12 @@
 import { compileRule } from "../core/highlights";
 import type { TextKey, Translate } from "../core/i18n";
 import {
-  clampSetting, DEFAULT_SETTINGS, EVENT_HIGHLIGHTS, HIGHLIGHT_COLOR, LIMITS, TIMESTAMP_FORMATS,
+  clampSetting, DEFAULT_SETTINGS, EVENT_HIGHLIGHTS, exportSettings, HIGHLIGHT_COLOR, LIMITS, readSettings, TIMESTAMP_FORMATS,
   type PhraseRule, type Settings,
 } from "../core/settings";
 import { themesFor, type Mode } from "../core/themes";
-import { confirmButton, make } from "./dom";
+import type { WatchStats } from "../core/watchStats";
+import { confirmButton, copyButton, make } from "./dom";
 
 type Change = (settings: Settings) => void;
 
@@ -35,7 +36,14 @@ export function hotkeyLabel(hotkey: string): string {
   return parts.map((part, i) => (i === parts.length - 1 ? part.toUpperCase() : (symbols[part] ?? part))).join("");
 }
 
+interface WatchTimeOptions {
+  open(): void;
+  import(stats: WatchStats): void;
+}
+
 export class SettingsPanel {
+  private stats: WatchStats | null = null;
+
   constructor(
     private readonly root: HTMLElement,
     private readonly t: Translate,
@@ -44,7 +52,14 @@ export class SettingsPanel {
     /** Shown first; it draws itself. */
     private readonly account: HTMLElement,
     private readonly editTheme: () => void,
+    private readonly watchTime: WatchTimeOptions,
   ) {}
+
+  /** Watch times for the export. */
+  setStats(stats: WatchStats): void {
+    this.stats = stats;
+    this.updateExport();
+  }
 
   /** Draws the panel; called each time it opens. */
   render(settings: Settings): void {
@@ -92,6 +107,8 @@ export class SettingsPanel {
           ]),
       ),
       section("behavior", this.checkbox("autoOpen", "autoOpen"), this.hotkey()),
+      section("stats", this.wide("openStats", () => this.watchTime.open())),
+      section("transfer", this.export(), this.import()),
       this.reset(),
     );
   }
@@ -99,6 +116,7 @@ export class SettingsPanel {
   private set<K extends keyof Settings>(key: K, value: Settings[K]): void {
     this.settings = { ...this.settings, [key]: value };
     this.onChange(this.settings);
+    this.updateExport();
   }
 
   private toggle(label: string, checked: boolean, change: (on: boolean) => void): HTMLElement {
@@ -122,16 +140,13 @@ export class SettingsPanel {
     const mode = this.select("mode", "theme", [
       ["iina", t("themeIina")], ["macos", t("themeMacos")], ["dark", t("themeDark")], ["light", t("themeLight")],
     ]);
-    // A theme that the mode never uses would only be in the way.
-    const update = () => {
-      dark.hidden = this.settings.theme === "light";
-      light.hidden = this.settings.theme === "dark";
-    };
-    mode.addEventListener("change", update);
-    update();
-    const edit = make("button", { type: "button", className: "wide", textContent: t("editThemes") });
-    edit.onclick = () => this.editTheme();
-    return [mode, dark, light, edit];
+    return [mode, dark, light, this.wide("editThemes", () => this.editTheme())];
+  }
+
+  private wide(label: TextKey, act: () => void): HTMLElement {
+    const button = make("button", { type: "button", className: "wide", textContent: this.t(label) });
+    button.onclick = act;
+    return button;
   }
 
   private number(label: TextKey, key: keyof typeof LIMITS): HTMLElement {
@@ -246,6 +261,61 @@ export class SettingsPanel {
       record.textContent = label();
     };
     return make("div", { className: "field" }, this.t("hotkey"), make("span", {}, record, " ", clear));
+  }
+
+  private updateExport: () => void = () => {};
+
+  private export(): HTMLElement {
+    const { t } = this;
+    const field = make("textarea", { readOnly: true, spellcheck: false, className: "exported" });
+    let withThemes = true;
+    let withTimes = true;
+    this.updateExport = () => (field.value = exportSettings(this.settings, withThemes, withTimes ? this.stats : null));
+    this.updateExport();
+    return make("details", {}, make("summary", { textContent: t("exportSettings") }),
+      make("p", { className: "hint", textContent: t("exportSettingsHint") }),
+      this.toggle(t("exportThemes"), withThemes, (on) => {
+        withThemes = on;
+        this.updateExport();
+      }),
+      this.toggle(t("exportTimes"), withTimes, (on) => {
+        withTimes = on;
+        this.updateExport();
+      }),
+      field, make("div", { className: "buttons" }, copyButton(field, t("copyText"), t("copied"))));
+  }
+
+  private import(): HTMLElement {
+    const { t } = this;
+    const field = make("textarea", { rows: 4, placeholder: t("importSettingsHint"), spellcheck: false });
+    const status = make("p");
+    let withThemes = true;
+    let withTimes = true;
+    const themes = this.toggle(t("importThemes"), withThemes, (on) => (withThemes = on));
+    const times = this.toggle(t("importTimes"), withTimes, (on) => (withTimes = on));
+    const button = make("button", { type: "button", textContent: t("import"), disabled: true });
+    field.oninput = () => {
+      const found = readSettings(field.value);
+      button.disabled = !found;
+      themes.hidden = found?.themes.length === 0;
+      times.hidden = found?.watchTime === null;
+      status.className = "error";
+      status.textContent = found || !field.value.trim() ? "" : t("importSettingsFailed");
+    };
+    button.onclick = () => {
+      const found = readSettings(field.value);
+      if (!found) return;
+      const settings = found.apply(this.settings, withThemes);
+      if (withTimes && found.watchTime) this.watchTime.import(found.watchTime);
+      this.onChange(settings);
+      this.render(settings);
+      // The page has been drawn again: say there that it worked.
+      const done = this.root.querySelector<HTMLDetailsElement>("details.import")!;
+      done.open = true;
+      done.append(make("p", { className: "hint", textContent: t("settingsImported") }));
+      done.scrollIntoView({ block: "nearest" });
+    };
+    return make("details", { className: "import" }, make("summary", { textContent: t("importSettings") }), field, status, themes, times, button);
   }
 
   /** The user's own themes stay: they are work, not a choice. */

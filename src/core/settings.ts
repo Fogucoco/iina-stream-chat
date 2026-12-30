@@ -1,4 +1,5 @@
-import { DEFAULT_THEME, findTheme, parseTheme, type Theme } from "./themes";
+import { DEFAULT_THEME, findTheme, mergeThemes, parseTheme, type Theme } from "./themes";
+import { isEmpty, parseStats, type WatchStats } from "./watchStats";
 
 /** Defaults follow Chatterino7 unless a comment says otherwise. */
 export interface PhraseRule {
@@ -121,6 +122,9 @@ function readObject<T extends object>(value: any, template: T): T {
   return result;
 }
 
+const parseThemes = (value: unknown): Theme[] =>
+  Array.isArray(value) ? value.map(parseTheme).filter((theme) => theme !== null) : [];
+
 /** Reads saved settings; anything missing or malformed gets its default. */
 export function parseSettings(json: unknown): Settings {
   let saved: any;
@@ -142,7 +146,7 @@ export function parseSettings(json: unknown): Settings {
     settings.chatFontSize = chatterino ? saved.fontSize : saved.fontSize * 0.8125;
   }
   for (const key of Object.keys(LIMITS) as (keyof typeof LIMITS)[]) settings[key] = clampSetting(key, settings[key]);
-  settings.themes = Array.isArray(saved?.themes) ? saved.themes.map(parseTheme).filter((theme: Theme | null) => theme !== null) : [];
+  settings.themes = parseThemes(saved?.themes);
   for (const key of ["darkTheme", "lightTheme"] as const) {
     // Earlier versions saved a "look" for both modes, then built-in themes like "kick-dark".
     if (saved?.look === "chatterino" && !saved[key]) settings[key] = "chatterino";
@@ -152,4 +156,43 @@ export function parseSettings(json: unknown): Settings {
   if (!["iina", "macos", "dark", "light"].includes(settings.theme)) settings.theme = DEFAULT_SETTINGS.theme;
   if (!TIMESTAMP_FORMATS.includes(settings.timestampFormat)) settings.timestampFormat = DEFAULT_SETTINGS.timestampFormat;
   return settings;
+}
+
+/** Settings as text to share or keep. The Twitch login is not among them. */
+export function exportSettings(settings: Settings, withThemes: boolean, watchTime: WatchStats | null): string {
+  const { themes, edgeHintSeen: _, ...rest } = settings;
+  return JSON.stringify({ ...rest, ...(withThemes ? { themes } : {}), ...(watchTime ? { watchTime } : {}) }, null, 2);
+}
+
+export interface SettingsImport {
+  themes: Theme[];
+  /** Null if the text brings none. */
+  watchTime: WatchStats | null;
+  apply(current: Settings, withThemes: boolean): Settings;
+}
+
+/** Reads exported settings. Null if the text holds none. */
+export function readSettings(text: string): SettingsImport | null {
+  let saved: any;
+  try {
+    saved = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!saved || typeof saved !== "object" || !Object.keys(DEFAULT_SETTINGS).some((key) => Object.hasOwn(saved, key))) return null;
+  const imported = parseThemes(saved.themes);
+  const watchTime = parseStats(saved.watchTime);
+  return {
+    themes: imported,
+    watchTime: isEmpty(watchTime) ? null : watchTime,
+    apply(current, withThemes) {
+      const themes = withThemes ? mergeThemes(current.themes, imported) : current.themes;
+      const next = { ...current, ...saved, themes, edgeHintSeen: current.edgeHintSeen };
+      for (const key of ["darkTheme", "lightTheme"] as const) {
+        // The text can name a theme that it does not bring.
+        if (String(next[key]).startsWith("custom-") && !findTheme(next[key], themes)) next[key] = current[key];
+      }
+      return parseSettings(JSON.stringify(next));
+    },
+  };
 }

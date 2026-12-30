@@ -11,11 +11,11 @@ An [IINA](https://iina.io) plugin that shows live Twitch and Kick chat in IINA's
 
 ## Stream info
 
-The line under the channel name shows the viewers, how long the stream lasts, and how long you have watched: since you opened the stream, and this channel in all. Pauses do not count. Watch times stay on your Mac, in the plugin's preferences. Twitch tells viewers and duration only after a login.
+The line under the channel name shows the viewers, how long the stream lasts, and how long you have watched: since you opened the stream, and this channel in all. Pauses do not count. Watch times stay on your Mac, in the plugin's preferences. "Statistics by channel" in the settings shows them as curves for a week, a month, a year or all time, and can reset them. Twitch tells viewers and duration only after a login.
 
 ## Themes
 
-The settings have one theme for dark mode and one for light mode, with Twitch, Kick and Chatterino built in. "Create or edit a theme" lets you start from basic colors, a copy or an imported theme, and opens an editor with a preview of every kind of message. A theme has a dark and a light version, or only one of them. Three colors are enough for each; the other colors, the font and the row layout can be changed too. Themes can be shared as text. kick.com has no light theme, so the light Kick theme is this plugin's own.
+The settings have one theme for dark mode and one for light mode, with Twitch, Kick and Chatterino built in. "Create or edit a theme" lets you start from basic colors, a copy or an imported theme, and opens an editor with a preview of every kind of message. A theme has a dark and a light version, or only one of them. Three colors are enough for each; the other colors, the font and the row layout can be changed too. Themes can be shared as text, and so can all settings, with or without your themes and watch times. kick.com has no light theme, so the light Kick theme is this plugin's own.
 
 ## Twitch login
 

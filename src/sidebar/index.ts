@@ -14,6 +14,7 @@ import { keepKeyboardInFields } from "./keyboard";
 import { KickSession, type AskKick } from "./kickSession";
 import { buildRow } from "./rows";
 import { SettingsPanel } from "./settingsPanel";
+import { StatsPanel } from "./statsPanel";
 import { applyTheme, ThemePanel } from "./themePanel";
 import { TwitchSession } from "./twitchSession";
 import { ChatView } from "./view";
@@ -73,6 +74,7 @@ class App {
   private readonly view: ChatView;
   private readonly panel: SettingsPanel;
   private readonly themePanel: ThemePanel;
+  private readonly statsPanel: StatsPanel;
   private readonly account: TwitchAccount;
   private readonly accountPanel: AccountPanel;
   private readonly composer: Composer;
@@ -110,7 +112,17 @@ class App {
       (following) => (byId("jump").hidden = following),
     );
     this.panel = new SettingsPanel(byId("settings"), t, settings, (next) => this.changeSettings(next), this.accountPanel.element,
-      () => this.themePanel.open());
+      () => this.themePanel.open(), {
+        open: () => {
+          this.statsPanel.open();
+          post("askStats", {});
+        },
+        import: (stats) => post("importStats", { json: JSON.stringify(stats) }),
+      });
+    this.statsPanel = new StatsPanel(byId("settings"), t, language, {
+      close: () => this.showSettings(true),
+      reset: () => post("resetStats", {}),
+    });
     this.themePanel = new ThemePanel(byId("settings"), t, {
       settings: () => this.settings,
       mode: () => this.mode,
@@ -180,6 +192,11 @@ class App {
   watched({ channel, session, total }: ToPage["watched"]): void {
     this.info.watched = channel && channel === channelId(this.channel) ? { session, total } : null;
     this.info.draw();
+  }
+
+  stats(stats: ToPage["stats"]): void {
+    this.panel.setStats(stats);
+    this.statsPanel.setStats(stats);
   }
 
   private accountChanged(user: boolean): void {
@@ -263,9 +280,13 @@ class App {
 
   private showSettings(show: boolean): void {
     this.themePanel.leave();
+    this.statsPanel.leave();
     byId("settings").hidden = !show;
     byId("gear").classList.toggle("active", show);
-    if (show) this.panel.render(this.settings);
+    if (show) {
+      this.panel.render(this.settings);
+      post("askStats", {});
+    }
     this.update();
   }
 
@@ -340,6 +361,7 @@ listen("kickAnswer", ({ id, json }) => kickRequests.get(id)?.(json));
 listen("account", ({ json }) => accountRead?.(json));
 listen("accountNotSaved", () => app?.accountNotSaved());
 listen("watched", (state) => app?.watched(state));
+listen("stats", (stats) => app?.stats(stats));
 listen("macosTheme", ({ dark }) => app?.macosTheme(dark));
 
 const reportVisible = () => {

@@ -1,12 +1,12 @@
 import type { TextKey, Translate } from "../core/i18n";
 import type { Settings } from "../core/settings";
 import {
-  brightnessOf, BUILT_IN_THEMES, contrast, copyTheme, DEFAULT_THEME, EXTRA_COLORS, exportTheme, findTheme, SPACING_LIMITS, MAIN_COLORS,
+  brightnessOf, BUILT_IN_THEMES, contrast, copyTheme, DEFAULT_THEME, EXTRA_COLORS, exportTheme, findTheme, mergeThemes, SPACING_LIMITS, MAIN_COLORS,
   MODES, newTheme, parseColor, READABLE_CONTRAST, readTheme, resolveColors, themeStyle, withColor,
   type ExtraColor, type MainColor, type Mode, type Theme, type ThemeColors, type ThemeLayout,
 } from "../core/themes";
 import { demoFrame, demoRows } from "./demo";
-import { confirmButton, make } from "./dom";
+import { confirmButton, copyButton, make, pageBar } from "./dom";
 import { FontPicker } from "./fontPicker";
 
 interface ThemePanelOptions {
@@ -18,7 +18,6 @@ interface ThemePanelOptions {
 }
 
 const SAVE_DELAY_MS = 400;
-const COPIED_MS = 1500;
 const FLASH_MS = 800;
 const SLOTS = { dark: "darkTheme", light: "lightTheme" } as const;
 const FLAGS = ["inset", "bar", "hover", "smallTime", "dimHistory", "separators", "alternate"] as const;
@@ -50,7 +49,7 @@ export class ThemePanel {
   private readonly preview = make("div", { className: "preview" });
   private readonly controls = make("div", { className: "themeControls" });
   /** What the user copies to share the theme. */
-  private readonly exported = make("textarea", { rows: 8, readOnly: true, spellcheck: false, className: "exported" });
+  private readonly exported = make("textarea", { readOnly: true, spellcheck: false, className: "exported" });
   private readonly title = make("span", { className: "themeName" });
 
   constructor(private readonly root: HTMLElement, private readonly t: Translate, private readonly options: ThemePanelOptions) {
@@ -97,11 +96,9 @@ export class ThemePanel {
   }
 
   private show(backTo: string, goBack: () => void, title: string, ...content: HTMLElement[]): void {
-    const back = make("button", { type: "button", textContent: `‹ ${backTo}` });
-    back.onclick = goBack;
     this.title.textContent = title;
-    this.root.classList.add("themes");
-    this.root.replaceChildren(make("div", { className: "themeBar" }, back, this.title), ...content);
+    this.root.classList.add("page", "themes");
+    this.root.replaceChildren(pageBar(backTo, goBack, this.title), ...content);
     this.controls.scrollTop = 0;
   }
 
@@ -109,7 +106,7 @@ export class ThemePanel {
   leave(): void {
     this.save();
     this.preview.replaceChildren();
-    this.root.classList.remove("themes");
+    this.root.classList.remove("page", "themes");
   }
 
   /** `font` replaces the theme's own one for a look at it. */
@@ -173,7 +170,7 @@ export class ThemePanel {
       this.colors(),
       this.layout(),
       make("details", {}, make("summary", { textContent: t("exportTheme") }),
-        this.exported, make("div", { className: "buttons" }, this.copyText())),
+        this.exported, make("div", { className: "buttons" }, copyButton(this.exported, t("copyText"), t("copied")))),
       confirmButton(t("deleteTheme"), t("deleteThemeConfirm"), () => this.remove()),
     );
   }
@@ -332,17 +329,6 @@ export class ThemePanel {
     );
   }
 
-  private copyText(): HTMLElement {
-    const button = this.button("copyThemeText", () => {
-      this.exported.select();
-      const copied = document.execCommand("copy");
-      if (!copied) return;
-      button.textContent = this.t("copied");
-      setTimeout(() => (button.textContent = this.t("copyThemeText")), COPIED_MS);
-    });
-    return button;
-  }
-
   private import(): HTMLElement {
     const { t } = this;
     const field = make("textarea", { rows: 4, placeholder: t("importHint"), spellcheck: false });
@@ -351,13 +337,18 @@ export class ThemePanel {
     const button = this.button("import", () => {
       const theme = readTheme(field.value);
       if (!theme) return;
-      this.add(copyTheme({ ...theme, name: name.value.trim() || theme.name }, this.options.settings().themes));
+      const settings = this.options.settings();
+      const themes = mergeThemes(settings.themes, [{ ...theme, name: name.value.trim() || theme.name }]);
+      this.options.change({ ...settings, themes });
+      this.openEditor(themes.find(({ id }) => id === theme.id) ?? themes.at(-1)!);
     });
     button.disabled = true;
     let suggested = "";
     field.oninput = () => {
       const theme = readTheme(field.value);
       button.disabled = !theme;
+      const known = theme && this.options.settings().themes.find(({ id }) => id === theme.id);
+      button.textContent = known ? t("replaceTheme", known.name) : t("import");
       error.textContent = theme || !field.value.trim() ? "" : t("importFailed");
       // Offer the theme's own name, but keep one that the user has typed.
       if (theme && name.value === suggested) name.value = suggested = theme.name;

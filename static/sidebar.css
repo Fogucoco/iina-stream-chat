@@ -239,7 +239,7 @@ button:hover { border-color: var(--muted); }
 .danger:disabled { opacity: 0.6; }
 
 /* The theme page: the preview stays in place while the controls scroll. */
-#settings.themes { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+#settings.page { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
 .themeBar { display: flex; align-items: center; gap: 8px; padding: 8px; border-bottom: 1px solid var(--border); }
 .themeName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .themeBar .themeName { font-weight: 600; }
@@ -256,7 +256,7 @@ button:hover { border-color: var(--muted); }
 .range { display: flex; align-items: center; gap: 8px; }
 .range input[type="range"] { width: 110px; padding: 0; }
 .themeControls > section > .field > select { flex: 1; min-width: 0; max-width: none; }
-.themeControls button:disabled { opacity: 0.5; }
+#settings button:disabled { opacity: 0.5; }
 .preview {
   flex: 1 1 50%;
   min-height: 0;
@@ -270,14 +270,40 @@ button:hover { border-color: var(--muted); }
 .demoInput { flex: 1; min-width: 0; overflow: hidden; padding: 3px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--control); color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 button.active { border-color: var(--accent); }
 .themeControls { flex: 1 1 50%; min-height: 0; overflow: hidden auto; padding: 8px 12px 16px; border-top: 1px solid var(--border); }
-.themeControls details { margin: 8px 0; }
-.themeControls summary { padding: 4px 0; font-weight: 600; }
-.themeControls textarea { width: 100%; resize: none; }
+#settings details { margin: 8px 0; }
+#settings summary { padding: 4px 0; font-weight: 600; }
+#settings textarea { width: 100%; resize: none; }
 .themeControls .field input[type="text"]:not(.hex) { flex: 1; min-width: 0; max-width: 60%; }
 .color { display: flex; align-items: center; gap: 6px; }
 .color .hex { width: 78px; font-family: ui-monospace, monospace; }
 .color input[type="color"] { width: 32px; height: 24px; padding: 1px; }
 .flash { border-radius: 4px; background: color-mix(in srgb, var(--accent) 40%, transparent); }
-.themeControls .exported { margin-bottom: 6px; color: var(--muted); font: 11px/1.4 ui-monospace, monospace; }
+/* Half a line at the bottom shows that there is more to scroll to. */
+#settings .exported { height: calc(9.5 * 16px + 5px); margin-bottom: 6px; color: var(--muted); font: 11px/16px ui-monospace, monospace; }
+
+.stats { flex: 1; min-height: 0; overflow: hidden auto; padding: 8px 12px 16px; }
+.periods { display: flex; gap: 4px; }
+.periods button { flex: 1; padding: 3px 2px; white-space: nowrap; }
+.tiles { display: flex; gap: 8px; margin: 14px 0; }
+.tiles > div { flex: 1; min-width: 0; }
+.tiles strong { display: block; font-size: 17px; }
+.tiles span, .readout span, .dates, .scale, .channel small { color: var(--muted); font-size: 11px; }
+.readout { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-height: 18px; margin-bottom: 4px; }
+.plot { position: relative; height: 130px; }
+.stats svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.stats path { fill: none; vector-effect: non-scaling-stroke; }
+.stats .grid { stroke: var(--border); stroke-width: 1; }
+.stats .line { stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.stats .context { stroke: var(--muted); stroke-width: 1.5; opacity: 0.5; }
+.stats .area { fill: var(--accent); opacity: 0.12; }
+.scale { position: absolute; left: 0; margin-top: 1px; padding: 1px 4px 0 0; background: color-mix(in srgb, var(--background) 75%, transparent); pointer-events: none; }
+.guide { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--muted); pointer-events: none; }
+.dot { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 2px solid var(--background); border-radius: 50%; background: var(--accent); pointer-events: none; }
+.dates { display: flex; justify-content: space-between; margin: 4px 0 8px; }
+.channel { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; height: 38px; margin-bottom: 4px; overflow: hidden; text-align: left; }
+.channel svg { flex: none; width: 70px; height: 18px; }
+.channel .line { stroke-width: 1.5; }
+.channel .time { min-width: 76px; color: var(--text); font-size: inherit; text-align: right; }
+.share { position: absolute; bottom: 0; left: 0; height: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
 /* The preview has its own. */
 #info:has(~ #settings.themes:not([hidden])) { display: none; }
