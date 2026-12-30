@@ -4,7 +4,7 @@ import {
   clampSetting, EVENT_HIGHLIGHTS, exportSettings, HIGHLIGHT_COLOR, LIMITS, readSettings, RESET_GROUPS, resetSettings,
   TIMESTAMP_FORMATS, type PhraseRule, type ResetGroup, type Settings,
 } from "../core/settings";
-import { themesFor, type Mode } from "../core/themes";
+import { glassThemes, themesFor, type Mode, type Theme } from "../core/themes";
 import type { AllStats } from "../core/watchStats";
 import { confirmButton, copyButton, make } from "./dom";
 import { edgeHelp } from "./edgeHelp";
@@ -134,23 +134,38 @@ export class SettingsPanel {
 
   private themes(): HTMLElement[] {
     const { t } = this;
-    const theme = (mode: Mode, key: "darkTheme" | "lightTheme") => {
+    const { themes } = this.settings;
+    const theme = (key: "darkTheme" | "lightTheme" | "glassTheme", choice: Theme[], mode: () => Mode) => {
       const picker = new ThemePicker(t, {
         label: t(key),
-        themes: themesFor(mode, this.settings.themes, this.settings[key]),
+        themes: choice,
         chosen: this.settings[key],
         settings: () => this.settings,
-        mode: () => mode,
+        mode,
         choose: (id) => this.set(key, id),
       });
       return make("div", {}, make("div", { className: "field" }, t(key), picker.toggle), picker.popup);
     };
-    const dark = theme("dark", "darkTheme");
-    const light = theme("light", "lightTheme");
+    const dark = theme("darkTheme", themesFor("dark", themes, this.settings.darkTheme), () => "dark");
+    const light = theme("lightTheme", themesFor("light", themes, this.settings.lightTheme), () => "light");
     const mode = this.select("mode", "theme", [
       ["iina", t("themeIina")], ["macos", t("themeMacos")], ["dark", t("themeDark")], ["light", t("themeLight")],
     ]);
-    return [mode, dark, light, this.wide("editThemes", () => this.editTheme())];
+    const plain = make("fieldset", {}, mode, dark, light);
+    // Without own glass themes there is nothing to choose.
+    const glasses = glassThemes(themes);
+    const glassTheme = make("div", {}, ...(glasses.length > 1
+      ? [theme("glassTheme", glasses, () => (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"))] : []));
+    const update = () => {
+      plain.disabled = this.settings.glass;
+      glassTheme.hidden = !this.settings.glass;
+    };
+    const glass = this.explained(t("glassHint"), this.toggle(t("glass"), this.settings.glass, (on) => {
+      this.set("glass", on);
+      update();
+    }));
+    update();
+    return [glass, glassTheme, plain, this.wide("editThemes", () => this.editTheme())];
   }
 
   private wide(label: TextKey, act: () => void): HTMLElement {

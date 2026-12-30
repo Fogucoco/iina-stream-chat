@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, parseSettings } from "../src/core/settings";
 import {
-  brightnessOf, BUILT_IN_THEMES, chatColor, COLOR_KEYS, colorsFor, contrast, copyTheme, exportTheme, findTheme, mergeThemes, MODES, nameColor, newTheme, suggestGradient, surfaceOf, withGradient, parseColor, parseTheme,
+  brightnessOf, BUILT_IN_THEMES, chatColor, COLOR_KEYS, colorsFor, contrast, copyTheme, exportTheme, findTheme, glassThemes, LIQUID_GLASS, mergeThemes, MODES, nameColor, newTheme, suggestGradient, surfaceOf, withGlass, withGradient, parseColor, parseTheme,
   readTheme, resolveColors, themesFor, themeStyle, withColor,
 } from "../src/core/themes";
 
@@ -148,9 +148,9 @@ describe("themes", () => {
   });
 
   it("keeps text readable on what shows through a transparent background", () => {
-    for (const id of ["liquid-glass"]) {
+    {
       for (const mode of MODES) {
-        const colors = findTheme(id, [])!.colors[mode];
+        const colors = LIQUID_GLASS.colors[mode];
         for (const key of ["text", "muted", "link"] as const) expect(contrast(colors[key]!, surfaceOf(colors))).toBeGreaterThanOrEqual(4.5);
         expect(contrast(nameColor("#0000FF", colors), surfaceOf(colors))).toBeGreaterThanOrEqual(3.5);
         expect(readTheme(JSON.stringify({ ...twitch, colors: { [mode]: colors } }))!.colors[mode]).toEqual(colors);
@@ -159,6 +159,28 @@ describe("themes", () => {
     expect(surfaceOf(twitch.colors.dark)).toBe(twitch.colors.dark.background);
     const bad = parseTheme({ ...twitch, colors: { dark: { ...twitch.colors.dark, transparency: "50" } } })!.colors.dark;
     expect(bad.transparency).toBeUndefined();
+  });
+
+  it("keeps glass themes apart from the dark and light ones", () => {
+    const glass = withGlass({ ...copyTheme(findTheme("slate", [])!, []), modes: ["dark"] }, true);
+    expect([glass.modes, glass.colors.dark.transparency, glass.colors.light]).toEqual([["dark", "light"], 100, LIQUID_GLASS.colors.light]);
+    expect(glassThemes([glass]).map(({ id }) => id)).toEqual(["liquid-glass", glass.id]);
+    for (const mode of MODES) {
+      expect(brightnessOf(glass.colors[mode])).toBe(mode);
+      expect(themesFor(mode, [glass], glass.id).some((theme) => theme.glass)).toBe(false);
+    }
+    expect(readTheme(exportTheme(glass))).toEqual(glass);
+    const plain = withGlass(glass, false);
+    expect([plain.glass, plain.colors.dark.transparency]).toEqual([undefined, undefined]);
+  });
+
+  it("replaces chosen themes that no longer fit, and reads glass from when it was a theme", () => {
+    const glass = withGlass(copyTheme(twitch, []), true);
+    const saved = { ...DEFAULT_SETTINGS, themes: [glass], darkTheme: glass.id, glassTheme: "twitch" };
+    expect(parseSettings(JSON.stringify(saved))).toMatchObject({ darkTheme: "twitch", glassTheme: "liquid-glass", glass: false });
+    expect(parseSettings('{"darkTheme":"liquid-glass","lightTheme":"kick"}')).toMatchObject({ darkTheme: "twitch", lightTheme: "kick", glass: true });
+    const { glass: _, ...old } = glass;
+    expect(parseTheme(old)!.glass).toBe(true);
   });
 
   it("reads colors", () => {

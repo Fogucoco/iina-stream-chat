@@ -1,8 +1,8 @@
 import type { TextKey, Translate } from "../core/i18n";
-import type { Settings } from "../core/settings";
+import { repairThemes, type Settings } from "../core/settings";
 import {
-  ANGLE_LIMITS, BUILT_IN_THEMES, contrast, copyTheme, DEFAULT_THEME, EXTRA_COLORS, exportTheme, findTheme, mergeThemes, NAME_CONTRAST_LIMITS, SPACING_LIMITS, MAIN_COLORS,
-  MODES, newTheme, parseColor, READABLE_CONTRAST, readTheme, resolveColors, STOP_LIMITS, suggestGradient, surfaceOf, TRANSPARENCY_LIMITS, withColor, withGradient,
+  ALL_BUILT_IN, ANGLE_LIMITS, BUILT_IN_THEMES, contrast, copyTheme, DEFAULT_THEME, EXTRA_COLORS, exportTheme, findTheme, mergeThemes, NAME_CONTRAST_LIMITS, SPACING_LIMITS, MAIN_COLORS,
+  MODES, newTheme, parseColor, READABLE_CONTRAST, readTheme, resolveColors, STOP_LIMITS, suggestGradient, surfaceOf, TRANSPARENCY_LIMITS, withColor, withGlass, withGradient,
   type ColorKey, type Gradient, type Mode, type Theme, type ThemeColors, type ThemeLayout,
 } from "../core/themes";
 import { confirmButton, copyButton, make, pageBar } from "./dom";
@@ -20,7 +20,6 @@ interface ThemePanelOptions {
 
 const SAVE_DELAY_MS = 400;
 const FLASH_MS = 800;
-const SLOTS = { dark: "darkTheme", light: "lightTheme" } as const;
 const FLAGS = ["inset", "bar", "hover", "smallTime", "dimHistory", "separators", "alternate"] as const;
 
 /** Which color an element of the preview shows. */
@@ -68,7 +67,7 @@ export class ThemePanel {
 
     const source = new ThemePicker(t, {
       label: t("copyTheme"),
-      themes: [...BUILT_IN_THEMES, ...themes],
+      themes: [...ALL_BUILT_IN, ...themes],
       chosen: DEFAULT_THEME,
       settings: () => options.settings(),
       mode: () => options.mode(),
@@ -121,7 +120,11 @@ export class ThemePanel {
   }
 
   private edit(change: Partial<Theme>): void {
-    this.theme = { ...this.theme, ...change };
+    this.replace({ ...this.theme, ...change });
+  }
+
+  private replace(theme: Theme): void {
+    this.theme = theme;
     this.exported.value = exportTheme(this.theme);
     this.drawPreview();
     clearTimeout(this.saveTimer);
@@ -133,7 +136,7 @@ export class ThemePanel {
     clearTimeout(this.saveTimer);
     this.saveTimer = 0;
     const settings = this.options.settings();
-    this.options.change({ ...settings, themes: settings.themes.map((theme) => (theme.id === this.theme.id ? this.theme : theme)) });
+    this.options.change(repairThemes({ ...settings, themes: settings.themes.map((theme) => (theme.id === this.theme.id ? this.theme : theme)) }));
   }
 
   private add(theme: Theme): void {
@@ -147,10 +150,7 @@ export class ThemePanel {
     this.saveTimer = 0;
     const settings = this.options.settings();
     const next = { ...settings, themes: settings.themes.filter(({ id }) => id !== this.theme.id) };
-    for (const mode of MODES) {
-      if (next[SLOTS[mode]] === this.theme.id) next[SLOTS[mode]] = DEFAULT_THEME;
-    }
-    this.options.change(next);
+    this.options.change(repairThemes(next));
     this.open();
   }
 
@@ -203,13 +203,19 @@ export class ThemePanel {
       }
       for (const { mode, input, label } of boxes) {
         input.checked = modes.includes(mode);
-        // Without any version there would be nothing to show.
-        input.disabled = input.checked && modes.length === 1;
-        label.title = input.disabled ? t("needVersion") : "";
+        // Without any version there would be nothing to show, and glass can turn dark or light at any time.
+        input.disabled = Boolean(this.theme.glass) || (input.checked && modes.length === 1);
+        label.title = this.theme.glass ? t("glassHint") : input.disabled ? t("needVersion") : "";
       }
     };
     update();
+    const glass = make("input", { type: "checkbox", checked: Boolean(this.theme.glass) });
+    glass.onchange = () => {
+      this.replace(withGlass(this.theme, glass.checked));
+      this.drawControls();
+    };
     return make("div", {},
+      make("label", { className: "check", title: t("glassHint") }, glass, t("glass")),
       make("div", { className: "field" }, t("editVersion"), make("span", { className: "versions" }, ...buttons.map(({ button }) => button))),
       ...boxes.map(({ label }) => label));
   }
@@ -328,8 +334,7 @@ export class ThemePanel {
       make("summary", { textContent: t("colors") }),
       make("p", { className: "hint", textContent: t("previewHint") }),
       row(backgroundKey),
-      transparency.element,
-      make("p", { className: "hint", textContent: t("transparencyHint") }),
+      ...(this.theme.glass ? [transparency.element, make("p", { className: "hint", textContent: t("transparencyHint") })] : []),
       ...otherKeys.map(row),
       warning,
       ...EXTRA_COLORS.map(row),

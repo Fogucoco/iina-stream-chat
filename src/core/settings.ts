@@ -1,4 +1,4 @@
-import { DEFAULT_THEME, findTheme, mergeThemes, parseTheme, type Theme } from "./themes";
+import { DEFAULT_THEME, findTheme, LIQUID_GLASS, mergeThemes, parseTheme, type Theme } from "./themes";
 import { isEmpty, METRICS, parseStats, type AllStats } from "./watchStats";
 
 /** Defaults follow Chatterino7 unless a comment says otherwise. */
@@ -45,6 +45,9 @@ export interface Settings {
   /** Ids of built-in themes or of those in `themes`. */
   darkTheme: string;
   lightTheme: string;
+  /** Shows a glass theme that follows IINA, instead of the dark and the light theme. */
+  glass: boolean;
+  glassTheme: string;
   /** Made or imported by the user. */
   themes: Theme[];
   /** Pixels, the same in every theme. */
@@ -73,6 +76,8 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: "iina",
   darkTheme: DEFAULT_THEME,
   lightTheme: DEFAULT_THEME,
+  glass: false,
+  glassTheme: LIQUID_GLASS.id,
   themes: [],
   chatFontSize: 13,
   timestampFormat: "h:mm",
@@ -125,6 +130,21 @@ function readObject<T extends object>(value: any, template: T): T {
 const parseThemes = (value: unknown): Theme[] =>
   Array.isArray(value) ? value.map(parseTheme).filter((theme) => theme !== null) : [];
 
+/** Replaces chosen themes that are gone, or that have become glass themes or stopped being ones. */
+export function repairThemes(settings: Settings): Settings {
+  const { themes, darkTheme, lightTheme, glassTheme } = settings;
+  const usable = (id: string, glass: boolean) => {
+    const theme = findTheme(id, themes);
+    return theme && Boolean(theme.glass) === glass;
+  };
+  return {
+    ...settings,
+    darkTheme: usable(darkTheme, false) ? darkTheme : DEFAULT_THEME,
+    lightTheme: usable(lightTheme, false) ? lightTheme : DEFAULT_THEME,
+    glassTheme: usable(glassTheme, true) ? glassTheme : LIQUID_GLASS.id,
+  };
+}
+
 /** Reads saved settings; anything missing or malformed gets its default. */
 export function parseSettings(json: unknown): Settings {
   let saved: any;
@@ -151,16 +171,17 @@ export function parseSettings(json: unknown): Settings {
     // Earlier versions saved a "look" for both modes, then built-in themes like "kick-dark".
     if (saved?.look === "chatterino" && !saved[key]) settings[key] = "chatterino";
     settings[key] = settings[key].replace(/^(twitch|kick|chatterino)-(dark|light)$/, "$1");
-    if (!findTheme(settings[key], settings.themes)) settings[key] = DEFAULT_THEME;
+    // At first, glass was a theme like the others.
+    if (settings[key] === LIQUID_GLASS.id) settings.glass = true;
   }
   if (!["iina", "macos", "dark", "light"].includes(settings.theme)) settings.theme = DEFAULT_SETTINGS.theme;
   if (!TIMESTAMP_FORMATS.includes(settings.timestampFormat)) settings.timestampFormat = DEFAULT_SETTINGS.timestampFormat;
-  return settings;
+  return repairThemes(settings);
 }
 
 /** What can be reset separately, named like the parts of the settings page. */
 export const RESET_GROUPS = {
-  appearance: ["theme", "darkTheme", "lightTheme", "chatFontSize", "timestampFormat", "emotes", "animateEmotes"],
+  appearance: ["theme", "darkTheme", "lightTheme", "glass", "glassTheme", "chatFontSize", "timestampFormat", "emotes", "animateEmotes"],
   messages: ["hideDeleted", "hideModerationNotices", "messageLimit", "loadHistory", "historyLimit", "delaySeconds"],
   highlights: ["eventHighlights", "highlightPhrases", "highlightUsers", "highlightBadges"],
   ignores: ["ignorePhrases"],
@@ -205,7 +226,7 @@ export function readSettings(text: string): SettingsImport | null {
     apply(current, withThemes) {
       const themes = withThemes ? mergeThemes(current.themes, imported) : current.themes;
       const next = { ...current, ...saved, themes, edgeHintSeen: current.edgeHintSeen };
-      for (const key of ["darkTheme", "lightTheme"] as const) {
+      for (const key of ["darkTheme", "lightTheme", "glassTheme"] as const) {
         // The text can name a theme that it does not bring.
         if (String(next[key]).startsWith("custom-") && !findTheme(next[key], themes)) next[key] = current[key];
       }

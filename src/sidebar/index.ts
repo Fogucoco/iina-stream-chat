@@ -239,15 +239,17 @@ class App {
   }
 
   private get mode(): "dark" | "light" {
-    const { theme } = this.settings;
+    const { theme, glass } = this.settings;
+    // Only IINA decides how bright its glass is.
+    if (glass) return iinaDark.matches ? "dark" : "light";
     if (theme === "dark" || theme === "light") return theme;
     const dark = theme === "macos" ? (this.macosDark ?? iinaDark.matches) : iinaDark.matches;
     return dark ? "dark" : "light";
   }
 
   private get theme(): Theme {
-    const { darkTheme, lightTheme, themes } = this.settings;
-    return findTheme(this.mode === "dark" ? darkTheme : lightTheme, themes) ?? findTheme(DEFAULT_THEME, [])!;
+    const { darkTheme, lightTheme, glass, glassTheme, themes } = this.settings;
+    return findTheme(glass ? glassTheme : this.mode === "dark" ? darkTheme : lightTheme, themes) ?? findTheme(DEFAULT_THEME, [])!;
   }
 
   private get colors(): ThemeColors {

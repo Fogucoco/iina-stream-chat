@@ -22,7 +22,7 @@ export type ThemeColors = Record<MainColor, string> & Partial<Record<ExtraColor,
   nameContrast?: number;
   /** The plain color with the same key is then the stop that is hardest to read, for places that cannot show a gradient. */
   gradients?: Partial<Record<ColorKey, Gradient>>;
-  /** Percent. Behind the background lies the glass of IINA's sidebar. */
+  /** Percent, only in glass themes. Behind the background lies the glass of IINA's sidebar. */
   transparency?: number;
 };
 /** Everything with a color of its own in the editor. */
@@ -67,6 +67,11 @@ export interface Theme {
   /** The versions that the theme has, at least one. The colors of the other one are kept, but not used. */
   modes: Mode[];
   layout: ThemeLayout;
+  /**
+   * Shows the glass of IINA's sidebar, whose brightness only IINA decides. So such a theme always has both
+   * versions, follows IINA, and cannot be chosen as the dark or the light theme.
+   */
+  glass?: true;
 }
 
 export const MODES = ["dark", "light"] as const;
@@ -255,14 +260,18 @@ export const BUILT_IN_THEMES: Theme[] = [
   gradient("aurora", "Aurora", 160, ["#0b1f2e", "#17595a", "#403f78"], "#f2fffc", "#8ff5d6", "#c5dfe0"),
   gradient("dusk", "Dusk", 170, ["#1c2748", "#4d3f73", "#87496a"], "#fff8fc", "#ffcadf", "#e2d5e6"),
   gradient("sunset", "Sunset", 170, ["#3f2350", "#7d3654", "#99493c"], "#fff9f4", "#ffd6a8", "#f0dcd8"),
-  {
-    id: "liquid-glass", name: "Liquid Glass", modes: [...MODES], layout: LAYOUTS.system,
-    colors: {
-      dark: { background: "#1c1c1e", text: "#ffffff", accent: "#409cff", muted: "#dcdce1", link: "#b9dcff", nameContrast: 3.5, transparency: 100 },
-      light: { background: "#ffffff", text: "#1d1d1f", accent: "#007aff", muted: "#45454a", link: "#00469c", nameContrast: 3.5, transparency: 100 },
-    },
-  },
 ];
+
+export const LIQUID_GLASS: Theme = {
+  id: "liquid-glass", name: "Liquid Glass", modes: [...MODES], layout: LAYOUTS.system, glass: true,
+  colors: {
+    dark: { background: "#1c1c1e", text: "#ffffff", accent: "#409cff", muted: "#dcdce1", link: "#b9dcff", nameContrast: 3.5, transparency: 100 },
+    light: { background: "#ffffff", text: "#1d1d1f", accent: "#007aff", muted: "#45454a", link: "#00469c", nameContrast: 3.5, transparency: 100 },
+  },
+};
+
+/** Everything that can be copied. */
+export const ALL_BUILT_IN: Theme[] = [...BUILT_IN_THEMES, LIQUID_GLASS];
 
 const BASIC_COLORS: Record<Mode, ThemeColors> = {
   dark: { background: "#1c1c1e", text: "#f2f2f2", accent: "#3b82f6" },
@@ -367,7 +376,7 @@ export function withColor(colors: ThemeColors, key: ColorKey, value: string | un
     key === "accent" ? ["link"] : [];
   for (const extra of dependent) {
     if (next.gradients?.[extra]) continue;
-    if (BUILT_IN_THEMES.some(({ colors: { dark, light } }) => next[extra] === dark[extra] || next[extra] === light[extra])) delete next[extra];
+    if (ALL_BUILT_IN.some(({ colors: { dark, light } }) => next[extra] === dark[extra] || next[extra] === light[extra])) delete next[extra];
   }
   return represent(next);
 }
@@ -493,17 +502,21 @@ export function parseTheme(value: any): Theme | null {
 
   const name = typeof value.name === "string" ? value.name.trim().slice(0, NAME_LENGTH) : "";
   const id = typeof value.id === "string" && /^custom-[a-z0-9]{1,40}$/.test(value.id) ? value.id : newId();
-  return {
+  // At first, a theme was a glass one as soon as it was transparent.
+  const glass = value.glass === true || (value.glass === undefined && usable.some((mode) => found[mode]!.transparency));
+  const basic = glass ? LIQUID_GLASS.colors : BASIC_COLORS;
+  const theme: Theme = {
     id, name: name || "Theme",
-    colors: { dark: found.dark ?? BASIC_COLORS.dark, light: found.light ?? BASIC_COLORS.light },
-    modes: wanted.length ? wanted : usable,
+    colors: { dark: found.dark ?? basic.dark, light: found.light ?? basic.light },
+    modes: glass ? [...MODES] : wanted.length ? wanted : usable,
     layout,
   };
+  return glass ? { ...theme, glass } : withGlass(theme, false);
 }
 
 /** "Twitch" becomes "Twitch 2", or the next free number. */
 function freeName(name: string, themes: Theme[]): string {
-  const taken = new Set([...BUILT_IN_THEMES, ...themes].map((theme) => theme.name));
+  const taken = new Set([...ALL_BUILT_IN, ...themes].map((theme) => theme.name));
   if (!taken.has(name)) return name;
   const base = name.replace(/ \d+$/, "");
   let number = 2;
@@ -544,8 +557,22 @@ export function readTheme(text: string): Theme | null {
 export const DEFAULT_THEME = "twitch";
 
 export const findTheme = (id: string, themes: Theme[]): Theme | undefined =>
-  BUILT_IN_THEMES.find((theme) => theme.id === id) ?? themes.find((theme) => theme.id === id);
+  ALL_BUILT_IN.find((theme) => theme.id === id) ?? themes.find((theme) => theme.id === id);
 
 /** The themes to choose from for a mode. The chosen one is always among them. */
 export const themesFor = (mode: Mode, themes: Theme[], chosen: string): Theme[] =>
-  [...BUILT_IN_THEMES, ...themes].filter((theme) => theme.modes.includes(mode) || theme.id === chosen);
+  [...BUILT_IN_THEMES, ...themes].filter((theme) => !theme.glass && (theme.modes.includes(mode) || theme.id === chosen));
+
+export const glassThemes = (themes: Theme[]): Theme[] => [LIQUID_GLASS, ...themes.filter(({ glass }) => glass)];
+
+/** Turns a theme into a glass one or back. */
+export function withGlass({ glass: _, ...theme }: Theme, glass: boolean): Theme {
+  const version = (mode: Mode): ThemeColors => {
+    const { transparency = LIQUID_GLASS.colors[mode].transparency, ...colors } = theme.colors[mode];
+    if (!glass) return colors;
+    // Light text could not be read on light glass, nor dark text on dark glass.
+    return brightnessOf(colors) === mode ? { ...colors, transparency } : LIQUID_GLASS.colors[mode];
+  };
+  const colors = { dark: version("dark"), light: version("light") };
+  return glass ? { ...theme, colors, modes: [...MODES], glass } : { ...theme, colors };
+}
