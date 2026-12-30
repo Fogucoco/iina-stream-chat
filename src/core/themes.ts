@@ -23,6 +23,7 @@ export const fontStack = (font: string) => (isSystemFont(font) ? SYSTEM_FONTS[fo
 export interface ThemeLayout {
   /** One of `SYSTEM_FONTS` or the name of an installed family. */
   font: string;
+  /** Comes from the built-in theme that this one started from. */
   lineHeight: number;
   /** Pixels above and below each message. */
   spacing: number;
@@ -49,7 +50,7 @@ export interface Theme {
 export const MODES = ["dark", "light"] as const;
 export type Mode = (typeof MODES)[number];
 
-export const LAYOUT_LIMITS = { lineHeight: [1, 2.5], spacing: [0, 20] } as const;
+export const SPACING_LIMITS = [0, 20] as const;
 
 const NAME_LENGTH = 40;
 
@@ -241,7 +242,9 @@ export function parseTheme(value: any): Theme | null {
   }
   if (Object.hasOwn(OLD_FONTS, layout.font)) layout.font = OLD_FONTS[layout.font];
   layout.font = parseFont(layout.font) ?? LAYOUTS.twitch.font;
-  for (const [key, [min, max]] of Object.entries(LAYOUT_LIMITS)) layout[key] = Math.min(max, Math.max(min, layout[key]));
+  layout.spacing = Math.min(SPACING_LIMITS[1], Math.max(SPACING_LIMITS[0], layout.spacing));
+  // It could be edited once, and other values would now be impossible to change back.
+  if (!Object.values(LAYOUTS).some(({ lineHeight }) => lineHeight === layout.lineHeight)) layout.lineHeight = LAYOUTS.twitch.lineHeight;
 
   const name = typeof value.name === "string" ? value.name.trim().slice(0, NAME_LENGTH) : "";
   const id = typeof value.id === "string" && value.id.startsWith("custom-") ? value.id : newId();

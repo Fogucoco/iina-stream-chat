@@ -60,6 +60,11 @@ describe("themes", () => {
     expect(colorsFor(twitch, "light")).toBe(twitch.colors.light);
   });
 
+  it("allows only the line heights of the built-in themes", () => {
+    const height = (lineHeight: number) => parseTheme({ ...newTheme("Mine", []), layout: { lineHeight } })!.layout.lineHeight;
+    expect([height(1.2), height(1.8)]).toEqual([1.2, 1.54]);
+  });
+
   it("puts any font into the style, with a fallback", () => {
     const font = (name: string) => themeStyle(twitch.colors.dark, { ...twitch.layout, font: name }, 13)["--chat-font"];
     expect(font("Comic Sans MS")).toBe('"Comic Sans MS", "Helvetica Neue", sans-serif');

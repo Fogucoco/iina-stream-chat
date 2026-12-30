@@ -10,7 +10,7 @@ interface FontPickerOptions {
   choose(font: string): void;
 }
 
-const SAMPLE = "Aa Бб 123";
+const SAMPLE = "Abcd Абвг 12";
 
 /** A list where every font shows how it looks, which the menus of macOS cannot do. */
 export class FontPicker {
@@ -18,13 +18,15 @@ export class FontPicker {
   private readonly toggle = make("button", { type: "button", className: "fontButton" });
   private readonly search = make("input", { type: "text", spellcheck: false, autocomplete: "off" });
   private readonly list = make("div", { className: "fontList" });
-  private readonly popup = make("div", { className: "fontPopup", hidden: true }, this.search, this.list);
+  private readonly hint = make("p", { className: "hint" });
+  private readonly popup = make("div", { className: "fontPopup", hidden: true }, this.search, this.list, this.hint);
   private marked: HTMLElement | null = null;
 
   constructor(private readonly t: Translate, private readonly options: FontPickerOptions) {
     const { toggle, search, list, popup } = this;
     this.element.append(make("div", { className: "field" }, t("font"), toggle), popup);
     search.placeholder = t("searchFonts");
+    this.hint.textContent = t("fontHint");
     toggle.onclick = () => (popup.hidden ? this.open() : this.close());
     search.oninput = () => {
       options.preview(null);

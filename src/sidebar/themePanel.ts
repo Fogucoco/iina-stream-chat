@@ -1,7 +1,7 @@
 import type { TextKey, Translate } from "../core/i18n";
 import type { Settings } from "../core/settings";
 import {
-  brightnessOf, BUILT_IN_THEMES, contrast, copyTheme, DEFAULT_THEME, EXTRA_COLORS, exportTheme, findTheme, LAYOUT_LIMITS, MAIN_COLORS,
+  brightnessOf, BUILT_IN_THEMES, contrast, copyTheme, DEFAULT_THEME, EXTRA_COLORS, exportTheme, findTheme, SPACING_LIMITS, MAIN_COLORS,
   MODES, newTheme, parseColor, READABLE_CONTRAST, readTheme, resolveColors, themeStyle, withColor,
   type ExtraColor, type MainColor, type Mode, type Theme, type ThemeColors, type ThemeLayout,
 } from "../core/themes";
@@ -49,6 +49,8 @@ export class ThemePanel {
   private saveTimer = 0;
   private readonly preview = make("div", { className: "preview" });
   private readonly controls = make("div", { className: "themeControls" });
+  /** What the user copies to share the theme. */
+  private readonly exported = make("textarea", { rows: 8, readOnly: true, spellcheck: false, className: "exported" });
   private readonly title = make("span", { className: "themeName" });
 
   constructor(private readonly root: HTMLElement, private readonly t: Translate, private readonly options: ThemePanelOptions) {
@@ -124,6 +126,7 @@ export class ThemePanel {
 
   private edit(change: Partial<Theme>): void {
     this.theme = { ...this.theme, ...change };
+    this.exported.value = exportTheme(this.theme);
     this.drawPreview();
     clearTimeout(this.saveTimer);
     this.saveTimer = window.setTimeout(() => this.save(), SAVE_DELAY_MS);
@@ -163,13 +166,14 @@ export class ThemePanel {
 
   private drawControls(): void {
     const { t } = this;
+    this.exported.value = exportTheme(this.theme);
     this.controls.replaceChildren(
       this.name(),
       this.versions(),
       this.colors(),
       this.layout(),
       make("details", {}, make("summary", { textContent: t("exportTheme") }),
-        make("div", { className: "buttons" }, this.copyText())),
+        this.exported, make("div", { className: "buttons" }, this.copyText())),
       confirmButton(t("deleteTheme"), t("deleteThemeConfirm"), () => this.remove()),
     );
   }
@@ -294,29 +298,26 @@ export class ThemePanel {
       choose: (font) => set({ font }),
     });
 
-    const range = (key: keyof typeof LAYOUT_LIMITS, step: number) => {
-      const [min, max] = LAYOUT_LIMITS[key];
-      const limits = { min: String(min), max: String(max), step: String(step) };
-      const slider = make("input", { type: "range", ...limits });
-      const number = make("input", { type: "number", ...limits });
-      slider.value = number.value = String(this.theme.layout[key]);
-      for (const input of [slider, number]) input.setAttribute("aria-label", t(key));
-      slider.oninput = () => {
-        number.value = slider.value;
-        set({ [key]: Number(slider.value) });
-      };
-      number.oninput = () => {
-        const value = Number(number.value);
-        if (number.value === "" || value < min || value > max) return;
-        slider.value = number.value;
-        set({ [key]: value });
-      };
-      number.onchange = () => {
-        const value = number.value === "" ? this.theme.layout[key] : Math.min(max, Math.max(min, Number(number.value)));
-        slider.value = number.value = String(value);
-        set({ [key]: value });
-      };
-      return make("div", { className: "field" }, t(key), make("span", { className: "range" }, slider, number));
+    const [min, max] = SPACING_LIMITS;
+    const limits = { min: String(min), max: String(max), step: "1" };
+    const slider = make("input", { type: "range", ...limits });
+    const number = make("input", { type: "number", ...limits });
+    slider.value = number.value = String(this.theme.layout.spacing);
+    for (const input of [slider, number]) input.setAttribute("aria-label", t("spacing"));
+    slider.oninput = () => {
+      number.value = slider.value;
+      set({ spacing: Number(slider.value) });
+    };
+    number.oninput = () => {
+      const value = Number(number.value);
+      if (number.value === "" || value < min || value > max) return;
+      slider.value = number.value;
+      set({ spacing: value });
+    };
+    number.onchange = () => {
+      const value = number.value === "" ? this.theme.layout.spacing : Math.min(max, Math.max(min, Number(number.value)));
+      slider.value = number.value = String(value);
+      set({ spacing: value });
     };
     const flag = (key: (typeof FLAGS)[number]) => {
       const input = make("input", { type: "checkbox", checked: this.theme.layout[key] });
@@ -326,18 +327,15 @@ export class ThemePanel {
     return make("details", {},
       make("summary", { textContent: t("themeLayout") }),
       font.element,
-      range("lineHeight", 0.01), range("spacing", 1),
+      make("div", { className: "field" }, t("spacing"), make("span", { className: "range" }, slider, number)),
       ...FLAGS.map(flag),
     );
   }
 
   private copyText(): HTMLElement {
     const button = this.button("copyThemeText", () => {
-      const text = make("textarea", { value: exportTheme(this.theme), className: "offscreen" });
-      document.body.append(text);
-      text.select();
+      this.exported.select();
       const copied = document.execCommand("copy");
-      text.remove();
       if (!copied) return;
       button.textContent = this.t("copied");
       setTimeout(() => (button.textContent = this.t("copyThemeText")), COPIED_MS);
