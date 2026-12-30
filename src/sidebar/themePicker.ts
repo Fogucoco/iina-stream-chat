@@ -1,6 +1,6 @@
 import type { Translate } from "../core/i18n";
 import type { Settings } from "../core/settings";
-import { colorsFor, MAIN_COLORS, type Mode, type Theme } from "../core/themes";
+import { colorImage, colorsFor, MAIN_COLORS, type Mode, type Theme } from "../core/themes";
 import { make } from "./dom";
 import { ThemePreview } from "./themePreview";
 
@@ -40,7 +40,7 @@ export class ThemePicker {
       const colors = colorsFor(theme, options.mode());
       const palette = make("span", { className: "palette" }, ...MAIN_COLORS.map((key) => {
         const color = make("span");
-        color.style.background = colors[key];
+        color.style.background = colorImage(colors, key);
         return color;
       }));
       const item = make("div", {}, make("span", { className: "themeName", textContent: theme.name }), palette);
@@ -86,7 +86,7 @@ export class ThemePicker {
     this.popup.hidden = false;
     this.update();
     this.mark(this.chosen);
-    this.preview.element.scrollTop = 0;
+    this.preview.scrollTop = 0;
     this.toggle.focus({ preventScroll: true });
     this.popup.scrollIntoView({ block: "nearest" });
     // Only inside the list: the page itself should stay where it is.

@@ -31,6 +31,13 @@ button, input, select, textarea {
   border-radius: 4px;
   padding: 3px 8px;
 }
+/* Gradients. Plain colors have an image too, so these rules also fit a preview with other gradients than the page. */
+:where([data-gradients~="control"], [data-gradients~="border"]) :is(button, input, select, textarea) {
+  border-color: transparent;
+  background: var(--control-image) padding-box, var(--border-image) border-box;
+}
+:where([data-gradients~="background"]) :is(body, #emoteMenu) { background: var(--background-image); }
+:where([data-gradients~="border"]) :is(#bar, .info, #hint, #compose, .themeBar, .themeControls, .demoCompose, .row) { border-image: var(--border-image) 1; }
 button:hover { border-color: var(--muted); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
 .error { color: #f04747; margin: 4px 0 0; }
@@ -86,6 +93,8 @@ button:hover { border-color: var(--muted); }
 #jump {
   position: absolute;
   bottom: calc(100% + 8px);
+  /* Over the messages, so never see-through. */
+  background: var(--control-image), var(--background);
   white-space: nowrap;
   left: 50%;
   transform: translateX(-50%);
@@ -119,15 +128,19 @@ button:hover { border-color: var(--muted); }
 .header { font-weight: 500; }
 .time { font-size: var(--time-size); font-variant-numeric: tabular-nums; }
 .name { font-weight: bold; }
-.name.paint {
+.paint {
   color: transparent !important;
   background-clip: text;
   -webkit-background-clip: text;
   background-size: 100% 100%;
 }
+/* Children with a color of their own, such as links, paint over the gradient. */
+[data-gradients~="text"] :is(.body, .reply .quote) { color: transparent; background: var(--text-image) text; }
+[data-gradients~="muted"] :is(.time, .header, .reply, .row.system .body, .info > span) { color: transparent; background: var(--muted-image) text; }
 .mention { font-weight: bold; }
 .link { color: var(--link); cursor: pointer; }
-.link:hover { text-decoration: underline; }
+.link:hover { text-decoration: underline; text-decoration-color: var(--link); }
+[data-gradients~="link"] .link { color: transparent; background: var(--link-image) text; }
 .reply {
   overflow: hidden;
   color: var(--muted);
@@ -149,6 +162,7 @@ button:hover { border-color: var(--muted); }
   top: 2px;
   right: 4px;
   display: none;
+  background: var(--control-image), var(--background);
   padding: 0 6px;
   font-size: 14px;
   user-select: none;
@@ -173,7 +187,7 @@ button:hover { border-color: var(--muted); }
   z-index: 2;
   max-height: 220px;
   overflow: hidden auto;
-  background: var(--control);
+  background: var(--control-image), var(--background);
   border: 1px solid var(--border);
   border-radius: 6px;
 }
@@ -181,7 +195,6 @@ button:hover { border-color: var(--muted); }
 #suggestions > .selected { background: color-mix(in srgb, var(--accent) 45%, transparent); }
 #suggestions img { width: 24px; height: 24px; object-fit: contain; }
 
-#emoteButton.active { border-color: var(--accent); }
 #emoteMenu {
   position: absolute;
   bottom: 100%;
@@ -199,7 +212,6 @@ button:hover { border-color: var(--muted); }
 }
 #emoteTabs { display: flex; gap: 6px; }
 #emoteTabs button { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-#emoteTabs .active { border-color: var(--accent); }
 #emoteList { flex: 1; min-height: 0; overflow: hidden auto; color: var(--muted); }
 #emoteList h3 { margin: 8px 0 4px; font-size: 12px; }
 #emoteList button { min-width: 36px; height: 36px; padding: 2px; border-color: transparent; background: none; vertical-align: top; }
@@ -284,31 +296,42 @@ button:hover { border-color: var(--muted); }
 .themeList .marked { background: color-mix(in srgb, var(--accent) 35%, transparent); }
 #settings button:disabled { opacity: 0.5; }
 .preview {
+  display: flex;
   flex: 1 1 50%;
+  flex-direction: column;
   min-height: 0;
-  overflow: hidden auto;
+  overflow: hidden;
   background: var(--background);
   color: var(--text);
 }
-.preview .info { position: sticky; top: 0; z-index: 2; background: var(--background); }
+.preview[data-gradients~="background"] { background: var(--background-image); }
+/* Only the messages scroll, so that the gradient stays in place. */
+.preview .messages { flex: 1 1 auto; min-height: 0; overflow: hidden auto; }
 .preview .row { cursor: pointer; }
-.bubble .preview { position: absolute; inset: 0; display: flex; flex-direction: column; border-radius: calc(10px / var(--zoom)); zoom: var(--zoom); --zoom: 1; }
+.bubble .preview { position: absolute; inset: 0; border-radius: calc(10px / var(--zoom)); zoom: var(--zoom); --zoom: 1; }
 /* Larger where there is space, which also fills the height. */
 @container (min-width: 220px) { .bubble .preview { --zoom: 1.2; } }
 @container (min-width: 280px) { .bubble .preview { --zoom: 1.4; } }
-.bubble .messages { flex: 1 0 auto; }
 /* Little space: only what shows the design. */
 .bubble .info, .bubble .time, .bubble .demoCompose button:not(.active) { display: none; }
 .bubble .row { cursor: default; }
-.demoCompose { position: sticky; bottom: 0; z-index: 2; display: flex; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--border); background: var(--background); }
+.demoCompose { display: flex; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--border); }
 .demoInput { flex: 1; min-width: 0; overflow: hidden; padding: 3px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--control); color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 button.active { border-color: var(--accent); }
+[data-gradients~="accent"] button.active { border-color: transparent; background: var(--control-image) padding-box, var(--accent-image) border-box; }
+[data-gradients~="control"] :is(.demoInput, #hint) { background: var(--control-image); }
 .themeControls { flex: 1 1 50%; min-height: 0; overflow: hidden auto; padding: 8px 12px 16px; border-top: 1px solid var(--border); }
 #settings details { margin: 8px 0; }
 #settings summary { padding: 4px 0; font-weight: 600; }
 #settings textarea { width: 100%; resize: none; }
 .themeControls .field input[type="text"]:not(.hex) { flex: 1; min-width: 0; max-width: 60%; }
-.color { display: flex; align-items: center; gap: 6px; }
+.colorRow > .field { flex-wrap: wrap; gap: 0 8px; }
+.stops { margin: 0 0 8px 6px; padding-left: 10px; border-left: 2px solid var(--border); }
+.kinds { display: flex; gap: 3px; }
+.kinds button { width: 24px; height: 24px; padding: 3px; }
+.kinds button::before { content: ""; display: block; height: 100%; border-radius: 2px; background: var(--muted); }
+.kinds .gradient::before { background: linear-gradient(90deg, var(--muted), transparent); }
+.color { margin-left: auto; display: flex; align-items: center; gap: 6px; }
 .color .hex { width: 78px; font-family: ui-monospace, monospace; }
 .color input[type="color"] { width: 32px; height: 24px; padding: 1px; }
 .flash { border-radius: 4px; background: color-mix(in srgb, var(--accent) 40%, transparent); }

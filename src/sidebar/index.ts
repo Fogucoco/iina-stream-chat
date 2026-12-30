@@ -4,7 +4,7 @@ import { emoteGroups } from "../core/emoteGroups";
 import { languageOf, translator, type Language, type TextKey, type Translate } from "../core/i18n";
 import { channelId, channelUrl, type KickRequest, type ToMain, type ToPage } from "../core/protocol";
 import { parseSettings, type Settings } from "../core/settings";
-import { brightnessOf, colorsFor, DEFAULT_THEME, findTheme, type Theme, type ThemeColors } from "../core/themes";
+import { colorsFor, DEFAULT_THEME, findTheme, type Theme, type ThemeColors } from "../core/themes";
 import { METRICS } from "../core/watchStats";
 import { TwitchAccount, type AccountOptions } from "./account";
 import { KickPanel, TwitchPanel } from "./accountPanel";
@@ -120,7 +120,7 @@ class App {
     this.view = new ChatView(
       byId("chat"),
       () => this.session?.store.messages.filter((message) => !this.session!.chat.isHidden(message)) ?? [],
-      (message) => buildRow(message, { settings: this.settings, theme: brightnessOf(this.colors), t, ...this.rowContext() }),
+      (message) => buildRow(message, { settings: this.settings, colors: this.colors, t, ...this.rowContext() }),
       (following) => (byId("jump").hidden = following),
     );
     this.panel = new SettingsPanel(byId("settings"), t, settings, (next) => this.changeSettings(next), Object.values(this.accountPanels).map(({ element }) => element),

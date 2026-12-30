@@ -1,9 +1,9 @@
 import type { TextKey, Translate } from "../core/i18n";
 import type { Settings } from "../core/settings";
 import {
-  BUILT_IN_THEMES, contrast, copyTheme, DEFAULT_THEME, EXTRA_COLORS, exportTheme, findTheme, mergeThemes, SPACING_LIMITS, MAIN_COLORS,
-  MODES, newTheme, parseColor, READABLE_CONTRAST, readTheme, resolveColors, withColor,
-  type ExtraColor, type MainColor, type Mode, type Theme, type ThemeLayout,
+  ANGLE_LIMITS, BUILT_IN_THEMES, contrast, copyTheme, DEFAULT_THEME, EXTRA_COLORS, exportTheme, findTheme, mergeThemes, NAME_CONTRAST_LIMITS, SPACING_LIMITS, MAIN_COLORS,
+  MODES, newTheme, parseColor, READABLE_CONTRAST, readTheme, resolveColors, STOP_LIMITS, suggestGradient, withColor, withGradient,
+  type ColorKey, type Gradient, type Mode, type Theme, type ThemeColors, type ThemeLayout,
 } from "../core/themes";
 import { confirmButton, copyButton, make, pageBar } from "./dom";
 import { FontPicker } from "./fontPicker";
@@ -24,13 +24,14 @@ const SLOTS = { dark: "darkTheme", light: "lightTheme" } as const;
 const FLAGS = ["inset", "bar", "hover", "smallTime", "dimHistory", "separators", "alternate"] as const;
 
 /** Which color an element of the preview shows. */
-function colorAt(target: Element): MainColor | ExtraColor | null {
+function colorAt(target: Element): ColorKey | null {
+  if (target.closest(".name, .mention")) return "names";
   if (target.closest(".link")) return "link";
   if (target.closest(".active, .viewers")) return "accent";
   if (target.closest("button, .demoInput")) return "control";
   if (target.closest(".info, .time, .header, .reply, .row.system")) return "muted";
   if (target.closest(".body")) return "text";
-  return target.closest(".name, .badge") ? null : "background";
+  return target.closest(".badge") ? null : "background";
 }
 
 /**
@@ -41,6 +42,8 @@ export class ThemePanel {
   private theme: Theme = BUILT_IN_THEMES[0]!;
   /** The version being edited. */
   private mode: Mode = "dark";
+  /** What the user turned off, in case they turn it on again. */
+  private readonly oldGradients = new Map<string, Gradient>();
   private saveTimer = 0;
   private readonly preview: ThemePreview;
   private readonly controls = make("div", { className: "themeControls" });
@@ -90,11 +93,12 @@ export class ThemePanel {
 
   private openEditor(theme: Theme): void {
     this.theme = theme;
+    this.oldGradients.clear();
     this.mode = theme.modes.includes(this.options.mode()) ? this.options.mode() : theme.modes[0]!;
     this.show(this.t("themes"), () => this.open(), theme.name, this.preview.element, this.controls);
     this.drawPreview();
     this.drawControls();
-    this.preview.element.scrollTop = 0;
+    this.preview.scrollTop = 0;
   }
 
   private show(backTo: string, goBack: () => void, title: string, ...content: HTMLElement[]): void {
@@ -235,39 +239,80 @@ export class ThemePanel {
       warning.textContent = contrast(background, text) < READABLE_CONTRAST ? t("lowContrast") : "";
     };
 
-    const row = (key: MainColor | ExtraColor): HTMLElement => {
-      const hex = make("input", { type: "text", className: "hex", maxLength: 7, spellcheck: false, autocomplete: "off" });
-      const picker = make("input", { type: "color" });
-      const auto = make("button", { type: "button", textContent: t("autoColor"), title: t("autoColorHint") });
-      const extra = (EXTRA_COLORS as readonly string[]).includes(key);
-      const set = (color: string | undefined) => {
-        this.edit({ colors: { ...this.theme.colors, [this.mode]: withColor(this.theme.colors[this.mode], key, color) } });
+    const row = (key: ColorKey): HTMLElement => {
+      const colors = () => this.theme.colors[this.mode];
+      const change = (next: ThemeColors) => {
+        this.edit({ colors: { ...this.theme.colors, [this.mode]: next } });
         update();
       };
-      picker.oninput = () => set(picker.value);
-      hex.oninput = () => {
-        const color = parseColor(hex.value);
-        if (color && hex.value.replace("#", "").length === 6) set(color);
+      const gradient = () => colors().gradients?.[key];
+      const plain = this.colorInputs(t(`color_${key}`), () => (key === "names" ? colors().names : resolveColors(colors())[key]),
+        (color) => change(withColor(colors(), key, color)));
+
+      const names = key === "names";
+      const auto = make("button", { type: "button", textContent: t(names ? "ownColors" : "autoColor"), title: t(names ? "ownColorsHint" : "autoColorHint") });
+      const extra = names || (EXTRA_COLORS as readonly string[]).includes(key);
+      auto.onclick = () => change(withColor(colors(), key, undefined));
+
+      const memory = () => `${this.mode} ${key}`;
+      const kind = (label: "solid" | "gradient", act: () => void) => {
+        const button = make("button", { type: "button", className: label, title: t(label) });
+        button.setAttribute("aria-label", `${t(`color_${key}`)}: ${t(label)}`);
+        button.onclick = act;
+        return button;
       };
-      hex.onchange = () => {
-        const color = parseColor(hex.value);
-        if (color) set(color);
-        hex.value = resolveColors(this.theme.colors[this.mode])[key];
-      };
-      auto.onclick = () => set(undefined);
-      updates.push(() => {
-        const color = resolveColors(this.theme.colors[this.mode])[key];
-        picker.value = color;
-        if (document.activeElement !== hex) hex.value = color;
-        auto.classList.toggle("active", extra && !this.theme.colors[this.mode][key]);
+      const solid = kind("solid", () => {
+        const old = gradient();
+        if (!old) return;
+        this.oldGradients.set(memory(), old);
+        change(withColor(colors(), key, colors()[key]));
       });
-      for (const input of [hex, picker]) input.setAttribute("aria-label", t(`color_${key}`));
+      const mixed = kind("gradient", () => {
+        if (!gradient()) change(withGradient(colors(), key, this.oldGradients.get(memory()) ?? suggestGradient(colors(), key)));
+      });
+
+      const stops = make("div", { className: "stops" });
+      let shown = 0;
+      let stopUpdates: (() => void)[] = [];
+      const set = (part: Partial<Gradient>) => change(withGradient(colors(), key, { ...gradient()!, ...part }));
+      /** Only a different number of colors needs new controls; the others stay, so that an open color picker does too. */
+      const drawStops = () => {
+        const count = gradient()?.stops.length ?? 0;
+        stops.hidden = !count;
+        if (count !== shown) {
+          shown = count;
+          stopUpdates = [];
+          stops.replaceChildren(...(count ? this.gradientControls(count, () => gradient()!, set, stopUpdates) : []));
+        }
+        for (const one of stopUpdates) one();
+      };
+
+      updates.push(() => {
+        const isGradient = Boolean(gradient());
+        plain.update();
+        plain.hex.hidden = plain.picker.hidden = isGradient;
+        for (const [button, on] of [[solid, !isGradient], [mixed, isGradient]] as const) {
+          button.classList.toggle("active", on);
+          button.setAttribute("aria-pressed", String(on));
+        }
+        auto.classList.toggle("active", extra && !colors()[key]);
+        drawStops();
+      });
       // Not a label: a click on its text would press the first control, "Auto".
-      const element = make("div", { className: "field" }, t(`color_${key}`),
-        make("span", { className: "color" }, ...(extra ? [auto] : []), hex, picker));
+      const element = make("div", { className: "colorRow" },
+        make("div", { className: "field" }, t(`color_${key}`),
+          make("span", { className: "color" }, ...(extra ? [auto] : []), plain.hex, plain.picker, make("span", { className: "kinds" }, solid, mixed))),
+        stops);
       element.dataset.color = key;
       return element;
     };
+
+    const [least] = NAME_CONTRAST_LIMITS;
+    const nameContrast = this.slider("nameContrast", NAME_CONTRAST_LIMITS, 0.5, () => this.theme.colors[this.mode].nameContrast ?? least, (value) => {
+      const { nameContrast: _, ...colors } = this.theme.colors[this.mode];
+      this.edit({ colors: { ...this.theme.colors, [this.mode]: value > least ? { ...colors, nameContrast: value } : colors } });
+    });
+    updates.push(nameContrast.update);
 
     this.updateColors = update;
     const section = make("details", {},
@@ -276,9 +321,83 @@ export class ThemePanel {
       ...MAIN_COLORS.map(row),
       warning,
       ...EXTRA_COLORS.map(row),
+      row("names"),
+      nameContrast.element,
+      make("p", { className: "hint", textContent: t("nameContrastHint") }),
     );
     update();
     return section;
+  }
+
+  /** A field for the code of a color and a picker. `update` shows the current color again. */
+  private colorInputs(label: string, get: () => string | undefined, set: (color: string) => void) {
+    const hex = make("input", { type: "text", className: "hex", maxLength: 7, spellcheck: false, autocomplete: "off" });
+    const picker = make("input", { type: "color" });
+    for (const input of [hex, picker]) input.setAttribute("aria-label", label);
+    const update = () => {
+      const color = get();
+      picker.value = color ?? this.theme.colors[this.mode].text;
+      if (document.activeElement !== hex) hex.value = color ?? "";
+    };
+    picker.oninput = () => set(picker.value);
+    hex.oninput = () => {
+      const color = parseColor(hex.value);
+      if (color && hex.value.replace("#", "").length === 6) set(color);
+    };
+    hex.onchange = () => {
+      const color = parseColor(hex.value);
+      if (color) set(color);
+      hex.value = get() ?? "";
+    };
+    return { hex, picker, update };
+  }
+
+  private gradientControls(count: number, get: () => Gradient, set: (part: Partial<Gradient>) => void, updates: (() => void)[]): HTMLElement[] {
+    const { t } = this;
+    const [least, most] = STOP_LIMITS;
+    const rows = Array.from({ length: count }, (_, i) => {
+      const label = t("gradientColor", String(i + 1));
+      const inputs = this.colorInputs(label, () => get().stops[i], (color) => set({ stops: get().stops.map((stop, j) => (j === i ? color : stop)) }));
+      updates.push(inputs.update);
+      const remove = make("button", { type: "button", textContent: "×", title: t("removeColor") });
+      remove.onclick = () => set({ stops: get().stops.filter((_, j) => j !== i) });
+      return make("div", { className: "field" }, label,
+        make("span", { className: "color" }, ...(count > least ? [remove] : []), inputs.hex, inputs.picker));
+    });
+    const angle = this.slider("angle", ANGLE_LIMITS, 5, () => get().angle, (angle) => set({ angle }));
+    updates.push(angle.update);
+    const add = this.button("addColor", () => set({ stops: [...get().stops, get().stops.at(-1)!] }));
+    return [...rows, ...(count < most ? [add] : []), angle.element];
+  }
+
+  /** A slider with an editable number beside it. `update` shows the current value again. */
+  private slider(label: TextKey, [min, max]: readonly [number, number], step: number, get: () => number, set: (value: number) => void) {
+    const limits = { min: String(min), max: String(max), step: String(step) };
+    const slider = make("input", { type: "range", ...limits });
+    const number = make("input", { type: "number", ...limits });
+    for (const input of [slider, number]) input.setAttribute("aria-label", this.t(label));
+    const update = () => {
+      slider.value = String(get());
+      // Leave the field alone while the user types in it.
+      if (document.activeElement !== number) number.value = slider.value;
+    };
+    slider.oninput = () => {
+      number.value = slider.value;
+      set(Number(slider.value));
+    };
+    number.oninput = () => {
+      const value = Number(number.value);
+      if (number.value === "" || value < min || value > max) return;
+      slider.value = number.value;
+      set(value);
+    };
+    number.onchange = () => {
+      set(number.value === "" ? get() : Math.min(max, Math.max(min, Number(number.value))));
+      slider.value = number.value = String(get());
+    };
+    update();
+    const element = make("div", { className: "field" }, this.t(label), make("span", { className: "range" }, slider, number));
+    return { element, update };
   }
 
   private layout(): HTMLElement {
@@ -290,27 +409,7 @@ export class ThemePanel {
       choose: (font) => set({ font }),
     });
 
-    const [min, max] = SPACING_LIMITS;
-    const limits = { min: String(min), max: String(max), step: "1" };
-    const slider = make("input", { type: "range", ...limits });
-    const number = make("input", { type: "number", ...limits });
-    slider.value = number.value = String(this.theme.layout.spacing);
-    for (const input of [slider, number]) input.setAttribute("aria-label", t("spacing"));
-    slider.oninput = () => {
-      number.value = slider.value;
-      set({ spacing: Number(slider.value) });
-    };
-    number.oninput = () => {
-      const value = Number(number.value);
-      if (number.value === "" || value < min || value > max) return;
-      slider.value = number.value;
-      set({ spacing: value });
-    };
-    number.onchange = () => {
-      const value = number.value === "" ? this.theme.layout.spacing : Math.min(max, Math.max(min, Number(number.value)));
-      slider.value = number.value = String(value);
-      set({ spacing: value });
-    };
+    const spacing = this.slider("spacing", SPACING_LIMITS, 1, () => this.theme.layout.spacing, (spacing) => set({ spacing }));
     const flag = (key: (typeof FLAGS)[number]) => {
       const input = make("input", { type: "checkbox", checked: this.theme.layout[key] });
       input.onchange = () => set({ [key]: input.checked });
@@ -319,7 +418,7 @@ export class ThemePanel {
     return make("details", {},
       make("summary", { textContent: t("themeLayout") }),
       font.element,
-      make("div", { className: "field" }, t("spacing"), make("span", { className: "range" }, slider, number)),
+      spacing.element,
       ...FLAGS.map(flag),
     );
   }
@@ -353,7 +452,7 @@ export class ThemePanel {
   }
 
   /** Shows the color that the user clicked in the preview. */
-  private showColor(key: MainColor | ExtraColor): void {
+  private showColor(key: ColorKey): void {
     const row = this.controls.querySelector<HTMLElement>(`[data-color="${key}"]`);
     if (!row) return;
     const details = row.closest("details");

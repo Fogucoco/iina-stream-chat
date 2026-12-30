@@ -1,18 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, parseSettings } from "../src/core/settings";
 import {
-  brightnessOf, BUILT_IN_THEMES, colorsFor, contrast, copyTheme, exportTheme, findTheme, mergeThemes, MODES, newTheme, parseColor, parseTheme,
+  brightnessOf, BUILT_IN_THEMES, chatColor, COLOR_KEYS, colorsFor, contrast, copyTheme, exportTheme, findTheme, mergeThemes, MODES, nameColor, newTheme, suggestGradient, withGradient, parseColor, parseTheme,
   readTheme, resolveColors, themesFor, themeStyle, withColor,
 } from "../src/core/themes";
 
 const twitch = findTheme("twitch", [])!;
 
+const GRADIENTS = ["deep-sage", "charcoal", "ocean", "aurora", "dusk", "sunset"];
+const MIDDLE = ["slate", "sage", "mocha", ...GRADIENTS];
+
 describe("themes", () => {
   it("has readable built-in themes for both modes", () => {
     for (const { id, colors } of BUILT_IN_THEMES) {
       for (const mode of MODES) {
-        expect(brightnessOf(colors[mode])).toBe(mode);
-        expect(contrast(colors[mode].background, colors[mode].text)).toBeGreaterThan(7);
+        expect(brightnessOf(colors[mode])).toBe(MIDDLE.includes(id) ? "dark" : mode);
+        expect(contrast(colors[mode].background, colors[mode].text)).toBeGreaterThan(MIDDLE.includes(id) ? 5 : 7);
         // Chatterino keeps its own colors.
         if (id === "chatterino") continue;
         for (const key of ["muted", "link"] as const) expect(contrast(colors[mode].background, colors[mode][key]!)).toBeGreaterThanOrEqual(4.5);
@@ -85,6 +88,63 @@ describe("themes", () => {
     const font = (name: string) => themeStyle(twitch.colors.dark, { ...twitch.layout, font: name }, 13)["--chat-font"];
     expect(font("Comic Sans MS")).toBe('"Comic Sans MS", "Helvetica Neue", sans-serif');
     expect(font("mono")).toContain("ui-monospace");
+  });
+
+  it("changes name colors only as far as the theme asks", () => {
+    const { nameContrast: _, ...plain } = findTheme("slate", [])!.colors.dark;
+    expect(nameColor("#FF4500", plain)).toBe("#ff4500");
+    for (const id of MIDDLE) {
+      const colors = findTheme(id, [])!.colors.dark;
+      for (const name of ["#FF4500", "#0000FF", "#8A2BE2", "#000000"]) {
+        expect(contrast(nameColor(name, colors), colors.background)).toBeGreaterThanOrEqual(3.5);
+      }
+    }
+    const light = { ...twitch.colors.light, nameContrast: 7 };
+    expect(contrast(nameColor("#FFFF00", light), light.background)).toBeGreaterThanOrEqual(7);
+    expect(nameColor("#FF4500", { ...plain, names: "#123456" })).toBe("#123456");
+    expect(chatColor("#FF4500", { ...plain, names: "#123456" })).toBe("#ff4500");
+  });
+
+  it("keeps the name settings in exports and repairs bad ones", () => {
+    const theme = newTheme("Mine", []);
+    const read = (names: unknown, nameContrast: unknown) => {
+      const { colors } = readTheme(JSON.stringify({ ...theme, colors: { dark: { ...theme.colors.dark, names, nameContrast } } }))!;
+      return [colors.dark.names, colors.dark.nameContrast];
+    };
+    expect(read("#abc", 3.5)).toEqual(["#aabbcc", 3.5]);
+    expect(read("red", 99)).toEqual([undefined, 7]);
+    expect(read(null, "4")).toEqual([undefined, undefined]);
+    expect(read(null, 1)).toEqual([undefined, undefined]);
+  });
+
+  it("represents a gradient by its stop that is hardest to read", () => {
+    const sunset = findTheme("sunset", [])!.colors.dark;
+    expect(sunset.background).toBe("#99493c");
+    const colors = withGradient(twitch.colors.dark, "background", { stops: ["#000000", "#444444"], angle: 90 });
+    expect([colors.background, colors.muted]).toEqual(["#444444", undefined]);
+    expect(themeStyle(colors, twitch.layout, 13)["--background-image"]).toBe("linear-gradient(90deg, #000000, #444444)");
+    const solid = withColor(colors, "background", colors.background);
+    expect([solid.background, "gradients" in solid]).toEqual(["#444444", false]);
+  });
+
+  it("suggests and keeps a gradient for every color", () => {
+    for (const mode of MODES) {
+      let { colors } = newTheme("Mine", []);
+      for (const key of COLOR_KEYS) {
+        const gradient = suggestGradient(colors[mode], key);
+        expect(new Set(gradient.stops).size).toBe(2);
+        colors = { ...colors, [mode]: withGradient(colors[mode], key, gradient) };
+      }
+      expect(Object.keys(colors[mode].gradients!)).toHaveLength(COLOR_KEYS.length);
+      expect(readTheme(JSON.stringify({ ...twitch, colors }))!.colors[mode]).toEqual(colors[mode]);
+    }
+  });
+
+  it("ignores broken gradients", () => {
+    const read = (background: unknown) => readTheme(JSON.stringify({ ...twitch, colors: { dark: { ...twitch.colors.dark, gradients: { background, other: 1 } } } }))!.colors.dark.gradients;
+    for (const bad of [null, 5, { stops: ["#000000"] }, { stops: ["#000000", "url(x)"] }]) expect(read(bad)).toBeUndefined();
+    expect(read({ stops: ["#000", "#111", "#222", "#333"], angle: 999 })).toEqual({ background: { stops: ["#000000", "#111111", "#222222"], angle: 360 } });
+    expect(read({ stops: ["#000", "#111"], angle: "x);" })!.background!.angle).toBe(180);
   });
 
   it("reads colors", () => {

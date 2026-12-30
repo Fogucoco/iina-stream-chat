@@ -1,10 +1,10 @@
 import type { Badge, BadgeStore } from "../core/badges";
-import { readableColor } from "../core/color";
 import type { Emote, ImageSet } from "../core/emotes";
 import { formatTime, type Translate } from "../core/i18n";
 import type { Message } from "../core/messages";
 import type { PaintStore } from "../core/paints";
 import type { Settings } from "../core/settings";
+import { chatColor, colorImage, nameColor, type ThemeColors } from "../core/themes";
 import type { Word } from "../core/words";
 
 const EMOJI_URL = "https://pajbot.com/static/emoji-v2/img/twitter/64/";
@@ -18,7 +18,7 @@ function loadedSize(img: HTMLImageElement, fit: number | undefined): [number, nu
 
 export interface RowContext {
   settings: Settings;
-  theme: "dark" | "light";
+  colors: ThemeColors;
   t: Translate;
   badges: BadgeStore;
   paints: PaintStore;
@@ -96,15 +96,23 @@ function emojiElement(text: string): HTMLElement {
   return img;
 }
 
+/** Gives a name or a mention its color, or the gradient that the theme has for all names. */
+function colorName(element: HTMLElement, color: string | undefined, colors: ThemeColors): void {
+  if (color) element.style.color = nameColor(color, colors);
+  if (!color || !colors.gradients?.names) return;
+  element.classList.add("paint");
+  element.style.backgroundImage = colorImage(colors, "names");
+}
+
 function wordElement(word: Word, context: RowContext): Node {
-  const { settings, theme } = context;
+  const { settings, colors } = context;
   switch (word.type) {
     case "text":
       return document.createTextNode(word.text);
     case "mention": {
       const element = span("mention", word.text);
       element.dataset.user = word.login;
-      if (word.color) element.style.color = readableColor(word.color, theme);
+      colorName(element, word.color, colors);
       return element;
     }
     case "link": {
@@ -115,7 +123,7 @@ function wordElement(word: Word, context: RowContext): Node {
     }
     case "bits": {
       const element = span("bits", word.text);
-      if (word.color) element.style.color = readableColor(word.color, theme);
+      if (word.color) element.style.color = chatColor(word.color, colors);
       return element;
     }
     case "emoji":
@@ -150,13 +158,14 @@ function appendWords(parent: HTMLElement, words: Word[], context: RowContext): v
 }
 
 function nameElement(message: Message, context: RowContext): HTMLElement {
-  const { theme, paints } = context;
+  const { colors, paints } = context;
   const text = message.localizedName ? `${message.displayName}(${message.localizedName})` : message.displayName;
   const name = span("name", text);
   name.dataset.user = message.displayName;
-  const color = message.color && readableColor(message.color, theme);
-  if (color) name.style.color = color;
-  const paint = paints.find(message.login);
+  colorName(name, message.color ?? colors.names, colors);
+  const { color } = name.style;
+  // One color for all names leaves no place for paints.
+  const paint = colors.names ? undefined : paints.find(message.login);
   if (paint) {
     name.classList.add("paint");
     if (color) name.style.backgroundColor = color;
@@ -168,7 +177,7 @@ function nameElement(message: Message, context: RowContext): HTMLElement {
 
 /** Builds one chat line. All text goes in as text nodes, never as HTML. */
 export function buildRow(message: Message, context: RowContext): HTMLElement {
-  const { settings, theme, t } = context;
+  const { settings, colors, t } = context;
   const row = document.createElement("div");
   row.className = `row ${message.kind}`;
   if (message.highlight) {
@@ -188,7 +197,7 @@ export function buildRow(message: Message, context: RowContext): HTMLElement {
       line.append(t("blockedUser"));
     } else {
       const author = span("mention", `@${name}${action ? "" : ":"}`);
-      if (color) author.style.color = readableColor(color, theme);
+      colorName(author, color, colors);
       line.append(author, " ", span("quote", text));
       line.title = text;
     }
@@ -209,7 +218,7 @@ export function buildRow(message: Message, context: RowContext): HTMLElement {
       row.append(badgeElement(badge, settings.animateEmotes), " ");
     }
     row.append(nameElement(message, context), message.action ? " " : span("colon", ":"), message.action ? "" : " ");
-    if (message.action && message.color) body.style.color = readableColor(message.color, theme);
+    if (message.action && message.color) body.style.color = nameColor(message.color, colors);
   }
   appendWords(body, message.words, context);
   row.append(body);

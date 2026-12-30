@@ -7,7 +7,7 @@ import { MessageStore } from "../core/messages";
 import { PaintStore } from "../core/paints";
 import { HIGHLIGHT_COLOR, type Settings } from "../core/settings";
 import { TwitchChat } from "../core/twitch";
-import type { Mode } from "../core/themes";
+import type { ThemeColors } from "../core/themes";
 import { make } from "./dom";
 import { buildRow } from "./rows";
 
@@ -55,7 +55,7 @@ function demoEmotes(): EmoteStore {
 }
 
 /** Chat rows of every kind, made by the same code as the real ones. `logins` limits them to those users. */
-export function demoRows(settings: Settings, mode: Mode, t: Translate, logins: Set<string> | null = null): HTMLElement[] {
+export function demoRows(settings: Settings, colors: ThemeColors, t: Translate, logins: Set<string> | null = null): HTMLElement[] {
   const shown: Settings = {
     ...settings, hideDeleted: false, hideModerationNotices: false, ignorePhrases: [],
     highlightPhrases: [{ pattern: "iina", regex: false, caseSensitive: false, color: HIGHLIGHT_COLOR }],
@@ -71,7 +71,7 @@ export function demoRows(settings: Settings, mode: Mode, t: Translate, logins: S
   const kick = store.messages.find(({ login }) => login === "kickfan");
   if (kick) kick.badges = [kickBadge("Moderator", "moderator"), kickBadge("OG", "og")];
   return store.messages.filter(({ login }) => !logins || logins.has(login ?? "")).map((message, i) =>
-    buildRow({ ...message, key: i }, { settings: shown, theme: mode, t, badges, paints, canReply: true }));
+    buildRow({ ...message, key: i }, { settings: shown, colors, t, badges, paints, canReply: true }));
 }
 
 /** The parts of the page around the chat, for looks only. */

@@ -1,3 +1,5 @@
+import { readableColor } from "./color";
+
 // The Chatterino colors come from Chatterino7's Dark and Light themes. Catppuccin, Gruvbox, Solarized and GitHub follow
 // the palettes of those projects, with some colors changed to be easier to read. See THIRD_PARTY.md.
 
@@ -6,7 +8,24 @@ export const MAIN_COLORS = ["background", "text", "accent"] as const;
 export const EXTRA_COLORS = ["muted", "link", "control", "border"] as const;
 export type MainColor = (typeof MAIN_COLORS)[number];
 export type ExtraColor = (typeof EXTRA_COLORS)[number];
-export type ThemeColors = Record<MainColor, string> & Partial<Record<ExtraColor, string>>;
+type AllColors = Record<MainColor | ExtraColor, string>;
+export interface Gradient {
+  /** Two or three colors. */
+  stops: string[];
+  /** Degrees, as in CSS: 180 goes down, 90 to the right. */
+  angle: number;
+}
+export type ThemeColors = Record<MainColor, string> & Partial<Record<ExtraColor, string>> & {
+  /** One color for all user names, instead of their own. */
+  names?: string;
+  /** The least contrast between names and the background. Without it, names look as in Chatterino. */
+  nameContrast?: number;
+  /** The plain color with the same key is then the stop that is hardest to read, for places that cannot show a gradient. */
+  gradients?: Partial<Record<ColorKey, Gradient>>;
+};
+/** Everything with a color of its own in the editor. */
+export const COLOR_KEYS = [...MAIN_COLORS, ...EXTRA_COLORS, "names"] as const;
+export type ColorKey = (typeof COLOR_KEYS)[number];
 
 /** Fonts of macOS that have no family name of their own. */
 export const SYSTEM_FONTS = {
@@ -52,6 +71,10 @@ export const MODES = ["dark", "light"] as const;
 export type Mode = (typeof MODES)[number];
 
 export const SPACING_LIMITS = [0, 20] as const;
+/** 1 changes nothing. */
+export const NAME_CONTRAST_LIMITS = [1, 7] as const;
+export const ANGLE_LIMITS = [0, 360] as const;
+export const STOP_LIMITS = [2, 3] as const;
 
 const NAME_LENGTH = 40;
 
@@ -74,8 +97,20 @@ const LAYOUTS = {
   },
 } satisfies Record<string, ThemeLayout>;
 
-const builtIn = (id: string, name: string, layout: ThemeLayout, colors: Record<Mode, Required<ThemeColors>>): Theme =>
+const builtIn = (id: string, name: string, layout: ThemeLayout, colors: Record<Mode, AllColors>): Theme =>
   ({ id, name, colors, modes: [...MODES], layout });
+
+/** Between dark and light, with light text: the same colors in both modes. Names need more contrast there. */
+function middle(id: string, name: string, colors: AllColors): Theme {
+  const both: ThemeColors = { ...colors, nameContrast: 3.5 };
+  return { id, name, colors: { dark: both, light: both }, modes: [...MODES], layout: LAYOUTS.system };
+}
+
+/** Light text on a gradient, the same in both modes. The buttons and lines let the gradient through. */
+function gradient(id: string, name: string, angle: number, stops: string[], text: string, accent: string, muted: string): Theme {
+  const both = represent({ background: stops[0]!, text, accent, muted, link: accent, nameContrast: 3.5, gradients: { background: { angle, stops } } });
+  return { id, name, colors: { dark: both, light: both }, modes: [...MODES], layout: LAYOUTS.system };
+}
 
 export const BUILT_IN_THEMES: Theme[] = [
   builtIn("twitch", "Twitch", LAYOUTS.twitch, {
@@ -199,6 +234,24 @@ export const BUILT_IN_THEMES: Theme[] = [
       muted: "#56705b", link: "#14692e", control: "#e0e8d9", border: "#c5d2bd",
     },
   }),
+  middle("slate", "Slate", {
+    background: "#4d5b6e", text: "#f7faff", accent: "#8fd0ff",
+    muted: "#cbd5e2", link: "#a9dbff", control: "#5e6d82", border: "#6e7e94",
+  }),
+  middle("sage", "Sage", {
+    background: "#566854", text: "#fbfff8", accent: "#d6f29a",
+    muted: "#d9e3d4", link: "#def5ad", control: "#677a65", border: "#788c76",
+  }),
+  middle("mocha", "Mocha", {
+    background: "#695a50", text: "#fff9f2", accent: "#ffc78f",
+    muted: "#e5d9cf", link: "#ffd5ab", control: "#7b6b60", border: "#8d7c70",
+  }),
+  gradient("deep-sage", "Deep Sage", 180, ["#5c7059", "#27352b"], "#fbfff8", "#def5ad", "#e9f1e5"),
+  gradient("charcoal", "Charcoal", 180, ["#3d4048", "#131417"], "#f4f5f7", "#a9c7ff", "#c3c6cd"),
+  gradient("ocean", "Ocean", 180, ["#1f6480", "#0a1f35"], "#f3fbff", "#8fe3ff", "#c4dde8"),
+  gradient("aurora", "Aurora", 160, ["#0b1f2e", "#17595a", "#403f78"], "#f2fffc", "#8ff5d6", "#c5dfe0"),
+  gradient("dusk", "Dusk", 170, ["#1c2748", "#4d3f73", "#87496a"], "#fff8fc", "#ffcadf", "#e2d5e6"),
+  gradient("sunset", "Sunset", 170, ["#3f2350", "#7d3654", "#99493c"], "#fff9f4", "#ffd6a8", "#f0dcd8"),
 ];
 
 const BASIC_COLORS: Record<Mode, ThemeColors> = {
@@ -206,7 +259,9 @@ const BASIC_COLORS: Record<Mode, ThemeColors> = {
   light: { background: "#ffffff", text: "#1c1c1e", accent: "#2563eb" },
 };
 
-const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+function channels(hex: string): number[] {
+  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+}
 
 /** `share` of 0 gives `from`, 1 gives `to`. */
 function mix(from: string, to: string, share: number): string {
@@ -232,15 +287,44 @@ export function contrast(a: string, b: string): number {
 
 export const READABLE_CONTRAST = 4.5;
 
+/** Gives every gradient its plain color. The background comes first, because the others are compared with it. */
+function represent(colors: ThemeColors): ThemeColors {
+  const next = { ...colors };
+  for (const key of COLOR_KEYS) {
+    const stops = colors.gradients?.[key]?.stops;
+    if (!stops) continue;
+    const against = key === "background" ? next.text : next.background;
+    next[key] = stops.reduce((a, b) => (contrast(b, against) < contrast(a, against) ? b : a));
+  }
+  return next;
+}
+
 /** Whether names need colors for a dark or a light background. */
 export const brightnessOf = ({ background }: ThemeColors): Mode =>
   contrast(background, "#ffffff") >= contrast(background, "#000000") ? "dark" : "light";
+
+/** A color from the chat, such as that of a user, changed until it can be read on the theme's background. */
+export function chatColor(hex: string, colors: ThemeColors): string {
+  const { background, nameContrast = 1 } = colors;
+  const brightness = brightnessOf(colors);
+  const color = readableColor(hex, brightness);
+  if (!parseColor(color)) return color;
+  const target = brightness === "dark" ? "#ffffff" : "#000000";
+  for (let step = 0; step < 20; step++) {
+    const next = mix(color, target, step / 20);
+    if (contrast(next, background) >= nameContrast) return next;
+  }
+  return target;
+}
+
+/** The color of a user's name. */
+export const nameColor = (hex: string, colors: ThemeColors): string => colors.names ?? chatColor(hex, colors);
 
 /** The colors for a mode; a theme with a single version uses that one everywhere. */
 export const colorsFor = (theme: Theme, mode: Mode): ThemeColors =>
   theme.colors[theme.modes.includes(mode) ? mode : (theme.modes[0] ?? mode)];
 
-export function resolveColors(colors: ThemeColors): Required<ThemeColors> {
+export function resolveColors({ names: _, nameContrast: __, gradients: ___, ...colors }: ThemeColors): AllColors {
   const { background, text, accent } = colors;
   let link = accent;
   for (let share = 0.1; contrast(link, background) < READABLE_CONTRAST && share < 1; share += 0.1) link = mix(accent, text, share);
@@ -254,25 +338,58 @@ export function resolveColors(colors: ThemeColors): Required<ThemeColors> {
  * Changes a color. Extra colors that a copy still has from a built-in theme then follow the main
  * ones, so that three colors are enough for a whole theme.
  */
-export function withColor(colors: ThemeColors, key: MainColor | ExtraColor, value: string | undefined): ThemeColors {
-  const next: ThemeColors = { ...colors };
+export function withColor(colors: ThemeColors, key: ColorKey, value: string | undefined): ThemeColors {
+  const { [key]: _, ...gradients } = colors.gradients ?? {};
+  const next: ThemeColors = { ...colors, gradients };
+  if (Object.keys(gradients).length === 0) delete next.gradients;
   if (value) next[key] = value;
-  else delete next[key as ExtraColor];
+  else delete next[key as Exclude<ColorKey, MainColor>];
   const dependent: ExtraColor[] =
     key === "background" ? ["muted", "link", "control", "border"] :
     key === "text" ? ["muted", "control", "border"] :
     key === "accent" ? ["link"] : [];
   for (const extra of dependent) {
+    if (next.gradients?.[extra]) continue;
     if (BUILT_IN_THEMES.some(({ colors: { dark, light } }) => next[extra] === dark[extra] || next[extra] === light[extra])) delete next[extra];
   }
-  return next;
+  return represent(next);
+}
+
+/** Changes a color to a gradient. Everything that follows from the color does so as with a plain one. */
+export function withGradient(colors: ThemeColors, key: ColorKey, gradient: Gradient): ThemeColors {
+  const next = withColor(colors, key, gradient.stops[0]);
+  return represent({ ...next, gradients: { ...next.gradients, [key]: gradient } });
+}
+
+/** A gradient to start from: a background gets deeper, away from the text; other colors go towards the accent. */
+export function suggestGradient(colors: ThemeColors, key: ColorKey): Gradient {
+  const { background, text, accent } = colors;
+  const from = key === "names" ? (colors.names ?? text) : resolveColors(colors)[key];
+  const to = key === "background" ? mix(background, brightnessOf(colors) === "dark" ? "#000000" : "#ffffff", 0.45) : mix(from, key === "accent" || key === "link" ? text : accent, 0.7);
+  // White cannot get lighter.
+  const end = to === from ? mix(from, accent, 0.25) : to;
+  return { stops: [from, end], angle: key === "background" ? 180 : 90 };
+}
+
+const gradientImage = ({ stops, angle }: Gradient) => `linear-gradient(${angle}deg, ${stops.join(", ")})`;
+
+/** The CSS image of a color, also of a plain one. */
+export function colorImage(colors: ThemeColors, key: ColorKey, plain = colors[key]!): string {
+  return gradientImage(colors.gradients?.[key] ?? { stops: [plain, plain], angle: 180 });
 }
 
 /** CSS properties for the element that shows the theme; everything inside follows them. */
 export function themeStyle(chosen: ThemeColors, layout: ThemeLayout, fontSize: number): Record<string, string> {
   const colors = resolveColors(chosen);
+  const { gradients = {} } = chosen;
+  // A gradient shows through what has no color of its own, but not where a border's gradient lies below.
+  if (gradients.background && !gradients.border && !gradients.accent) {
+    if (!chosen.control) colors.control = `${colors.text}1f`;
+    if (!chosen.border) colors.border = `${colors.text}33`;
+  }
   return {
     "color-scheme": brightnessOf(chosen),
+    ...Object.fromEntries([...MAIN_COLORS, ...EXTRA_COLORS].map((key) => [`--${key}-image`, colorImage(chosen, key, colors[key])])),
     ...Object.fromEntries(Object.entries(colors).map(([key, value]) => [`--${key}`, value])),
     "--overlay": `${colors.background}99`,
     "--chat-font": fontStack(layout.font),
@@ -301,6 +418,14 @@ export function parseColor(value: unknown): string | null {
 
 const newId = () => `custom-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
+function parseGradient(value: any): Gradient | null {
+  const [least, most] = STOP_LIMITS;
+  const stops: (string | null)[] = Array.isArray(value?.stops) ? value.stops.slice(0, most).map(parseColor) : [];
+  if (stops.length < least || !stops.every((stop) => stop !== null)) return null;
+  const [min, max] = ANGLE_LIMITS;
+  return { stops, angle: Number.isFinite(value.angle) ? Math.min(max, Math.max(min, value.angle)) : 180 };
+}
+
 /** Reads the name of a font; null if it could break out of the style. */
 export function parseFont(value: string): string | null {
   const name = value.trim();
@@ -309,11 +434,17 @@ export function parseFont(value: string): string | null {
 
 function parseColors(value: any): ThemeColors | null {
   const colors: Partial<ThemeColors> = {};
-  for (const key of [...MAIN_COLORS, ...EXTRA_COLORS]) {
+  const gradients: ThemeColors["gradients"] = {};
+  for (const key of COLOR_KEYS) {
     const color = parseColor(value?.[key]);
     if (color) colors[key] = color;
+    const gradient = parseGradient(value?.gradients?.[key]);
+    if (gradient) gradients[key] = gradient;
   }
-  return MAIN_COLORS.every((key) => colors[key]) ? (colors as ThemeColors) : null;
+  const [min, max] = NAME_CONTRAST_LIMITS;
+  if (value?.nameContrast > min && Number.isFinite(value.nameContrast)) colors.nameContrast = Math.min(max, value.nameContrast);
+  if (Object.keys(gradients).length) colors.gradients = gradients;
+  return MAIN_COLORS.every((key) => colors[key]) ? represent(colors as ThemeColors) : null;
 }
 
 /** Names that earlier versions saved. */
