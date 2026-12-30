@@ -6,10 +6,12 @@ Live Twitch and Kick chat in [IINA](https://iina.io)'s sidebar: beside the video
 
 You need IINA 1.5.0 or later.
 
-1. Download the `.iinaplgz` file from the [latest release](https://github.com/Fogucoco/iina-stream-chat/releases/latest).
-2. Double-click it, or choose it in IINA under **Settings > Plugins > Install Local Package…**, and enable the plugin.
+1. In IINA, open **Settings > Plugins > Get Plugins…**, enter `Fogucoco/iina-stream-chat` and install it.
+2. Enable the plugin.
 3. Turn off **Edge-to-Edge Video** in IINA, otherwise the sidebar covers the video. The plugin shows how.
 4. Open a live stream by its URL, such as `https://www.twitch.tv/some_channel`, and click the plugins button in IINA.
+
+You can also download the `.iinaplgz` file from the [latest release](https://github.com/Fogucoco/iina-stream-chat/releases/latest) and double-click it. IINA finds new versions in **Settings > Plugins**.
 
 If the chat does not appear, quit IINA with Command-Q and open it again. To open the chat by itself for every stream, turn on "Open the chat when a stream starts" in the plugin's settings.
 

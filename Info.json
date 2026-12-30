@@ -1,7 +1,9 @@
 {
   "name": "Stream Chat",
   "identifier": "app.iina-stream-chat",
-  "version": "0.1.0",
+  "version": "1.0.0",
+  "ghRepo": "Fogucoco/iina-stream-chat",
+  "ghVersion": 1,
   "description": "Live Twitch and Kick chat in the sidebar.",
   "author": {
     "name": "iina-stream-chat contributors"
