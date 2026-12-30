@@ -26,7 +26,7 @@ async function load() {
     loadFile: vi.fn(), postMessage: vi.fn(),
     onMessage: (name: string, callback: (data: unknown) => void) => (pageListeners[`theme:${name}`] = callback),
   };
-  const mpv = { getFlag: vi.fn(() => false), getString: () => "https://www.twitch.tv/Some_Channel" };
+  const mpv = { getFlag: vi.fn(() => false), getString: vi.fn(() => "https://www.twitch.tv/Some_Channel") };
   vi.stubGlobal("iina", {
     standaloneWindow,
     core: { window }, menu, sidebar,
@@ -120,6 +120,38 @@ describe("main script", () => {
     expect(last()).toEqual(pack({ watched, sent: { totals: { "twitch/a": 1 }, days: { "2026-01-02": { "twitch/a": 1 } } } }));
     pageListeners.resetStats!({ metrics: ["watched", "sent"], channel: "" });
     expect(last()).toEqual(pack({ watched: none, sent: none }));
+  });
+
+  it("opens the chat for a stream and hides it when the same window then plays a video", async () => {
+    const { events, mpv, setPreference, sidebar, window } = await load();
+    setPreference("settings", JSON.stringify({ ...DEFAULT_SETTINGS, autoOpen: true }));
+    window.loaded = true;
+    events["iina.window-loaded"]!();
+    vi.advanceTimersByTime(1000);
+    expect(sidebar.show).toHaveBeenCalled();
+    expect(sidebar.hide).not.toHaveBeenCalled();
+    events["iina.window-will-close"]!();
+    mpv.getString.mockReturnValue("/Movies/video.mp4");
+    events["iina.file-loaded"]!();
+    expect(sidebar.hide).toHaveBeenCalledOnce();
+    // The user may open the chat by hand beside a video; the next video leaves it open.
+    events["iina.file-loaded"]!();
+    expect(sidebar.hide).toHaveBeenCalledOnce();
+    sidebar.show.mockClear();
+    mpv.getString.mockReturnValue("https://www.twitch.tv/some_channel");
+    events["iina.file-loaded"]!();
+    expect(sidebar.show).toHaveBeenCalledOnce();
+  });
+
+  it("does not close the chat by itself when opening by itself is off", async () => {
+    const { events, mpv, sidebar, window } = await load();
+    window.loaded = true;
+    events["iina.window-loaded"]!();
+    vi.advanceTimersByTime(1000);
+    sidebar.hide.mockClear();
+    mpv.getString.mockReturnValue("/Movies/video.mp4");
+    events["iina.file-loaded"]!();
+    expect(sidebar.hide).not.toHaveBeenCalled();
   });
 
   it("counts watch time and does not touch mpv once the window has closed", async () => {

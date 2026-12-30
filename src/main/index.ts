@@ -18,7 +18,7 @@ let pageReady = false;
 let visible = false;
 let themeProbeLoaded = false;
 let hotkey: string | null = null;
-/** The channel for which the chat was already opened by itself, so that closing it sticks. */
+/** The channel that `autoOpen` handled last, so that closing the chat by hand sticks. */
 let autoOpened = "";
 /** The channel that the page shows; the user can choose it when the player does not tell it. */
 let shownChannel = "";
@@ -90,7 +90,11 @@ function autoOpen(): void {
   const id = channelId(channel);
   if (id === autoOpened) return;
   autoOpened = id;
-  if (id && core.window.loaded && parseSettings(savedSettings()).autoOpen) sidebar.show();
+  if (!core.window.loaded || !parseSettings(savedSettings()).autoOpen) return;
+  // IINA reuses a closed window with its sidebar still open, so a stream's chat would stay beside the
+  // next video. A chat opened by hand beside a video is not touched: there the channel does not change.
+  if (id) sidebar.show();
+  else sidebar.hide();
 }
 
 function updateMenu(): void {
