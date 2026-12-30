@@ -27,7 +27,8 @@ async function load() {
     onMessage: (name: string, callback: (data: unknown) => void) => (pageListeners[`theme:${name}`] = callback),
   };
   const mpv = { getFlag: vi.fn(() => false), getString: () => "https://www.twitch.tv/Some_Channel" };
-  const file = { write: vi.fn(), showInFinder: vi.fn() };
+  const file = { read: vi.fn(() => "text") };
+  const exec = vi.fn(async (_file: string, _args: string[]) => ({ status: 0, stdout: "", stderr: "" }));
   vi.stubGlobal("iina", {
     file,
     standaloneWindow,
@@ -36,12 +37,12 @@ async function load() {
     mpv,
     preferences: { get: (key: string) => stored[key] ?? "{}", set: setPreference, sync: vi.fn() },
     utils: {
-      open: vi.fn(), preferredLocalizations: () => ["en"],
+      exec, chooseFile: async () => "/x.json", open: vi.fn(), preferredLocalizations: () => ["en"],
       keychainRead: (service: string, name: string) => keychain[`${service}/${name}`] ?? false, keychainWrite,
     },
   });
   await import("../src/main/index");
-  return { events, file, keychainWrite, menu, mpv, pageListeners, setPreference, sidebar, standaloneWindow, window };
+  return { events, exec, keychainWrite, menu, mpv, pageListeners, setPreference, sidebar, standaloneWindow, window };
 }
 
 describe("main script", () => {
@@ -108,13 +109,34 @@ describe("main script", () => {
     expect(setPreference).not.toHaveBeenCalled();
   });
 
-  it("writes theme files only into the plugin's own folder", async () => {
-    const { events, file, pageListeners, window } = await load();
+  it("saves themes through the macOS save window, passing the content apart from the script", async () => {
+    const { events, exec, pageListeners, sidebar, window } = await load();
     window.loaded = true;
     events["iina.window-loaded"]!();
-    pageListeners.saveTheme!({ name: "../../Моя тема 2", json: "{}" });
-    expect(file.write).toHaveBeenLastCalledWith("@data/Моя тема 2.json", "{}");
-    pageListeners.saveTheme!({ name: "../", json: "{}" });
-    expect(file.showInFinder).toHaveBeenLastCalledWith("@data/theme.json");
+    pageListeners.saveTheme!({ name: 'A/B "$(x)"', json: "{}" });
+    const [file, args] = exec.mock.lastCall!;
+    expect(file).toBe("/usr/bin/osascript");
+    expect(args.slice(-2)).toEqual(['A:B "$(x)".json', "{}"]);
+    expect(args.at(-3)).not.toContain("A:B");
+    await vi.waitFor(() => expect(exec.mock.settledResults).toHaveLength(1));
+    expect(sidebar.postMessage).not.toHaveBeenCalledWith("themeNotSaved", expect.anything());
+
+    exec.mockResolvedValueOnce({ status: 0, stdout: "failed", stderr: "" });
+    pageListeners.saveTheme!({ name: "A", json: "{}" });
+    await vi.waitFor(() => expect(sidebar.postMessage).toHaveBeenLastCalledWith("themeNotSaved", pack({})));
+  });
+
+  it("brings the chosen theme file and the installed fonts to the page", async () => {
+    const { events, exec, pageListeners, sidebar, window } = await load();
+    window.loaded = true;
+    events["iina.window-loaded"]!();
+    pageListeners.chooseTheme!({});
+    await vi.waitFor(() => expect(sidebar.postMessage).toHaveBeenLastCalledWith("themeFile", pack({ text: "text" })));
+    exec.mockResolvedValueOnce({ status: 0, stdout: encodeURIComponent('["Arial"]'), stderr: "" });
+    pageListeners.askFonts!({});
+    await vi.waitFor(() => expect(sidebar.postMessage).toHaveBeenLastCalledWith("fonts", pack({ names: ["Arial"] })));
+    exec.mockResolvedValueOnce({ status: 1, stdout: "", stderr: "no" });
+    pageListeners.askFonts!({});
+    await vi.waitFor(() => expect(sidebar.postMessage).toHaveBeenLastCalledWith("fonts", pack({ names: [] })));
   });
 });

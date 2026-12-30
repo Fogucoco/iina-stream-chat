@@ -6,10 +6,10 @@ export function make<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
-const COOLDOWN_MS = 1500;
+const COOLDOWN_S = 2;
 const WINDOW_MS = 5000;
 
-/** A button that acts on the second click and ignores clicks for a moment after the first one. */
+/** A button that acts on the second click. After the first one it counts down before it can be clicked again. */
 export function confirmButton(label: string, question: string, act: () => void): HTMLButtonElement {
   const button = make("button", { type: "button", className: "danger", textContent: label });
   const arm = (armed: boolean) => {
@@ -19,9 +19,12 @@ export function confirmButton(label: string, question: string, act: () => void):
   button.onclick = () => {
     if (button.classList.contains("armed")) return act();
     arm(true);
-    button.disabled = true;
-    setTimeout(() => (button.disabled = false), COOLDOWN_MS);
-    setTimeout(() => arm(false), COOLDOWN_MS + WINDOW_MS);
+    const wait = (seconds: number) => {
+      button.textContent = seconds > 0 ? `${question} (${seconds})` : question;
+      button.disabled = seconds > 0;
+      setTimeout(() => (seconds > 0 ? wait(seconds - 1) : arm(false)), seconds > 0 ? 1000 : WINDOW_MS);
+    };
+    wait(COOLDOWN_S);
   };
   return button;
 }

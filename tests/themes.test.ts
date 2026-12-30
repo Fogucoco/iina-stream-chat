@@ -1,22 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, parseSettings } from "../src/core/settings";
 import {
-  BUILT_IN_THEMES, contrast, copyTheme, exportTheme, findTheme, modeOf, newTheme, parseColor, parseTheme, readTheme, resolveColors,
-  themesFor, withColor,
+  brightnessOf, BUILT_IN_THEMES, colorsFor, contrast, copyTheme, exportTheme, findTheme, MODES, newTheme, parseColor, parseTheme,
+  readTheme, resolveColors, themesFor, themeStyle, withColor,
 } from "../src/core/themes";
 
-const twitch = findTheme("twitch-dark", [])!;
+const twitch = findTheme("twitch", [])!;
 
 describe("themes", () => {
-  it("knows which built-in themes are dark, and their text is readable", () => {
-    for (const theme of BUILT_IN_THEMES) {
-      expect(theme.id).toBe(`${theme.id.split("-")[0]}-${modeOf(theme)}`);
-      expect(contrast(theme.colors.background, theme.colors.text)).toBeGreaterThan(7);
+  it("has readable built-in themes for both modes", () => {
+    for (const { colors } of BUILT_IN_THEMES) {
+      for (const mode of MODES) {
+        expect(brightnessOf(colors[mode])).toBe(mode);
+        expect(contrast(colors[mode].background, colors[mode].text)).toBeGreaterThan(7);
+      }
     }
   });
 
   it("takes the other colors from the main ones once those change", () => {
-    const colors = withColor(copyTheme(twitch, []).colors, "background", "#003366");
+    const colors = withColor(copyTheme(twitch, []).colors.dark, "background", "#003366");
     expect(colors).toEqual({ background: "#003366", text: "#efeff1", accent: "#9147ff" });
     const resolved = resolveColors(colors);
     expect(contrast(resolved.link, "#003366")).toBeGreaterThanOrEqual(4.5);
@@ -24,7 +26,7 @@ describe("themes", () => {
   });
 
   it("keeps the other colors that the user chose, until set to automatic", () => {
-    const own = withColor(twitch.colors, "link", "#ff0000");
+    const own = withColor(twitch.colors.dark, "link", "#ff0000");
     expect(withColor(own, "background", "#003366").link).toBe("#ff0000");
     expect(withColor(own, "link", undefined).link).toBeUndefined();
   });
@@ -39,10 +41,29 @@ describe("themes", () => {
 
   it("rejects what is not a theme and repairs bad values", () => {
     for (const text of ["", "oops", "null", "[]", '{"colors":{"background":"red"}}']) expect(readTheme(text)).toBeNull();
-    const colors = { background: "#000", text: "FFFFFF", accent: "#123456", link: "url(https://example.com)" };
-    const theme = parseTheme({ name: 5, colors, layout: { font: "constructor", spacing: 999, lineHeight: "2", hover: false } })!;
-    expect(theme.colors).toEqual({ background: "#000000", text: "#ffffff", accent: "#123456" });
-    expect(theme.layout).toMatchObject({ font: "inter", spacing: 20, lineHeight: 1.54, hover: false });
+    const dark = { background: "#000", text: "FFFFFF", accent: "#123456", link: "url(https://example.com)" };
+    const layout = { font: 'x"; color: red', spacing: 999, lineHeight: "2", hover: false };
+    const theme = parseTheme({ name: 5, colors: { dark }, modes: ["light"], layout })!;
+    expect(theme.colors.dark).toEqual({ background: "#000000", text: "#ffffff", accent: "#123456" });
+    expect(theme.modes).toEqual(["dark"]);
+    expect(theme.layout).toMatchObject({ font: "Inter", spacing: 20, lineHeight: 1.54, hover: false });
+  });
+
+  it("reads themes from before they had two versions", () => {
+    const theme = parseTheme({ id: "custom-1", name: "Old", colors: { background: "#fff", text: "#000", accent: "#00f" }, modes: ["dark"], layout: { font: "helvetica" } })!;
+    expect([theme.id, theme.modes, theme.colors.light.background, theme.layout.font]).toEqual(["custom-1", ["light"], "#ffffff", "Helvetica Neue"]);
+  });
+
+  it("uses the only version of a theme in both modes", () => {
+    const theme = { ...newTheme("Mine", []), modes: ["dark" as const] };
+    expect(colorsFor(theme, "light")).toBe(theme.colors.dark);
+    expect(colorsFor(twitch, "light")).toBe(twitch.colors.light);
+  });
+
+  it("puts any font into the style, with a fallback", () => {
+    const font = (name: string) => themeStyle(twitch.colors.dark, { ...twitch.layout, font: name }, 13)["--chat-font"];
+    expect(font("Comic Sans MS")).toBe('"Comic Sans MS", "Helvetica Neue", sans-serif');
+    expect(font("mono")).toContain("ui-monospace");
   });
 
   it("reads colors", () => {
@@ -55,17 +76,20 @@ describe("themes", () => {
     expect(parseSettings(JSON.stringify(saved))).toEqual(saved);
   });
 
-  it("offers a theme only for its modes, but never hides the chosen one", () => {
+  it("offers a theme only for its versions, but never hides the chosen one", () => {
     const names = (chosen: string, modes: ("dark" | "light")[]) =>
-      themesFor("light", [{ ...newTheme("Mine", "dark", []), id: "custom-1", modes }], chosen).map(({ name }) => name);
-    expect(names("twitch-light", ["dark"])).toEqual(["Twitch", "Kick", "Chatterino"]);
-    expect(names("twitch-light", ["dark", "light"])).toContain("Mine");
-    expect(names("custom-1", [])).toContain("Mine");
+      themesFor("light", [{ ...newTheme("Mine", []), id: "custom-1", modes }], chosen).map(({ name }) => name);
+    expect(names("twitch", ["dark"])).toEqual(["Twitch", "Kick", "Chatterino"]);
+    expect(names("twitch", ["dark", "light"])).toContain("Mine");
+    expect(names("custom-1", ["dark"])).toContain("Mine");
   });
 
   it("makes new themes from basic colors, leaving the rest automatic", () => {
-    const theme = newTheme("Mine", "light", []);
-    expect(Object.keys(theme.colors)).toEqual(["background", "text", "accent"]);
-    expect([modeOf(theme), theme.modes, newTheme("Mine", "dark", [theme]).name]).toEqual(["light", ["light"], "Mine 2"]);
+    const theme = newTheme("Mine", []);
+    for (const mode of MODES) {
+      expect(Object.keys(theme.colors[mode])).toEqual(["background", "text", "accent"]);
+      expect(brightnessOf(theme.colors[mode])).toBe(mode);
+    }
+    expect(newTheme("Mine", [theme]).name).toBe("Mine 2");
   });
 });

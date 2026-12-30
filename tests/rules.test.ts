@@ -88,8 +88,9 @@ describe("settings", () => {
   });
 
   it("turns the old Chatterino style into its themes and drops unknown ones", () => {
-    expect(parseSettings('{"look":"chatterino"}')).toMatchObject({ darkTheme: "chatterino-dark", lightTheme: "chatterino-light" });
+    expect(parseSettings('{"look":"chatterino"}')).toMatchObject({ darkTheme: "chatterino", lightTheme: "chatterino" });
     expect(parseSettings('{"look":"twitch"}')).toEqual(DEFAULT_SETTINGS);
+    expect(parseSettings('{"darkTheme":"kick-dark","lightTheme":"twitch-light"}')).toMatchObject({ darkTheme: "kick", lightTheme: "twitch" });
     expect(parseSettings('{"darkTheme":"custom-gone","themes":[{"name":"broken"}, null]}')).toEqual(DEFAULT_SETTINGS);
   });
 

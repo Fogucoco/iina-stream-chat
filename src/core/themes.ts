@@ -7,18 +7,22 @@ export type MainColor = (typeof MAIN_COLORS)[number];
 export type ExtraColor = (typeof EXTRA_COLORS)[number];
 export type ThemeColors = Record<MainColor, string> & Partial<Record<ExtraColor, string>>;
 
-export const FONTS = {
-  inter: 'Inter, Roobert, "Helvetica Neue", Helvetica, Arial, sans-serif',
-  helvetica: '"Helvetica Neue", Helvetica, sans-serif',
+/** Fonts of macOS that have no family name of their own. */
+export const SYSTEM_FONTS = {
   system: "-apple-system, sans-serif",
   rounded: "ui-rounded, -apple-system, sans-serif",
   serif: "ui-serif, Georgia, serif",
   mono: "ui-monospace, Menlo, monospace",
 } as const;
-export type Font = keyof typeof FONTS;
+export type SystemFont = keyof typeof SYSTEM_FONTS;
+
+const isSystemFont = (font: string): font is SystemFont => Object.hasOwn(SYSTEM_FONTS, font);
+
+const fontStack = (font: string) => (isSystemFont(font) ? SYSTEM_FONTS[font] : `"${font}", "Helvetica Neue", sans-serif`);
 
 export interface ThemeLayout {
-  font: Font;
+  /** One of `SYSTEM_FONTS` or the name of an installed family. */
+  font: string;
   lineHeight: number;
   /** Pixels above and below each message. */
   spacing: number;
@@ -36,10 +40,10 @@ export interface ThemeLayout {
 export interface Theme {
   id: string;
   name: string;
-  colors: ThemeColors;
-  layout: ThemeLayout;
-  /** The modes whose theme list in the settings offers it. */
+  colors: Record<Mode, ThemeColors>;
+  /** The versions that the theme has, at least one. The colors of the other one are kept, but not used. */
   modes: Mode[];
+  layout: ThemeLayout;
 }
 
 export const MODES = ["dark", "light"] as const;
@@ -51,47 +55,53 @@ const NAME_LENGTH = 40;
 
 const LAYOUTS = {
   twitch: {
-    font: "inter", lineHeight: 1.54, spacing: 5, inset: true, bar: true, hover: true,
+    font: "Inter", lineHeight: 1.54, spacing: 5, inset: true, bar: true, hover: true,
     smallTime: false, dimHistory: false, separators: false, alternate: false,
   },
   kick: {
-    font: "inter", lineHeight: 1.55, spacing: 4, inset: true, bar: true, hover: true,
+    font: "Inter", lineHeight: 1.55, spacing: 4, inset: true, bar: true, hover: true,
     smallTime: false, dimHistory: false, separators: false, alternate: false,
   },
   chatterino: {
-    font: "helvetica", lineHeight: 1.2, spacing: 4, inset: false, bar: false, hover: false,
+    font: "Helvetica Neue", lineHeight: 1.2, spacing: 4, inset: false, bar: false, hover: false,
     smallTime: true, dimHistory: true, separators: false, alternate: false,
   },
 } satisfies Record<string, ThemeLayout>;
 
-const builtIn = (style: keyof typeof LAYOUTS, name: string, mode: Mode, colors: Required<ThemeColors>): Theme =>
-  ({ id: `${style}-${mode}`, name, colors, layout: LAYOUTS[style], modes: [mode] });
+const builtIn = (id: keyof typeof LAYOUTS, name: string, colors: Record<Mode, Required<ThemeColors>>): Theme =>
+  ({ id, name, colors, modes: [...MODES], layout: LAYOUTS[id] });
 
 export const BUILT_IN_THEMES: Theme[] = [
-  builtIn("twitch", "Twitch", "dark", {
-    background: "#18181b", text: "#efeff1", accent: "#9147ff",
-    muted: "#adadb8", link: "#bf94ff", control: "#2f2f35", border: "#35353b",
+  builtIn("twitch", "Twitch", {
+    dark: {
+      background: "#18181b", text: "#efeff1", accent: "#9147ff",
+      muted: "#adadb8", link: "#bf94ff", control: "#2f2f35", border: "#35353b",
+    },
+    light: {
+      background: "#ffffff", text: "#0e0e10", accent: "#9147ff",
+      muted: "#53535f", link: "#5c16c5", control: "#efeff1", border: "#dedee3",
+    },
   }),
-  builtIn("kick", "Kick", "dark", {
-    background: "#090b0f", text: "#ffffff", accent: "#53fc18",
-    muted: "#a9adb5", link: "#53fc18", control: "#23272b", border: "#222427",
+  builtIn("kick", "Kick", {
+    dark: {
+      background: "#090b0f", text: "#ffffff", accent: "#53fc18",
+      muted: "#a9adb5", link: "#53fc18", control: "#23272b", border: "#222427",
+    },
+    // kick.com has only a dark theme; this is its counterpart.
+    light: {
+      background: "#ffffff", text: "#090b0f", accent: "#2a9d00",
+      muted: "#5b6169", link: "#1f7a00", control: "#eef0f3", border: "#dcdfe4",
+    },
   }),
-  builtIn("chatterino", "Chatterino", "dark", {
-    background: "#191919", text: "#ffffff", accent: "#00aeef",
-    muted: "#8c7f7f", link: "#4286f4", control: "#2b2b2b", border: "#3c3c3c",
-  }),
-  builtIn("twitch", "Twitch", "light", {
-    background: "#ffffff", text: "#0e0e10", accent: "#9147ff",
-    muted: "#53535f", link: "#5c16c5", control: "#efeff1", border: "#dedee3",
-  }),
-  // kick.com has only a dark theme; this is its counterpart.
-  builtIn("kick", "Kick", "light", {
-    background: "#ffffff", text: "#090b0f", accent: "#2a9d00",
-    muted: "#5b6169", link: "#1f7a00", control: "#eef0f3", border: "#dcdfe4",
-  }),
-  builtIn("chatterino", "Chatterino", "light", {
-    background: "#e6e6e6", text: "#000000", accent: "#00aeef",
-    muted: "#8c7f7f", link: "#4286f4", control: "#f4f4f4", border: "#bdbdbd",
+  builtIn("chatterino", "Chatterino", {
+    dark: {
+      background: "#191919", text: "#ffffff", accent: "#00aeef",
+      muted: "#8c7f7f", link: "#4286f4", control: "#2b2b2b", border: "#3c3c3c",
+    },
+    light: {
+      background: "#e6e6e6", text: "#000000", accent: "#00aeef",
+      muted: "#8c7f7f", link: "#4286f4", control: "#f4f4f4", border: "#bdbdbd",
+    },
   }),
 ];
 
@@ -127,8 +137,12 @@ export function contrast(a: string, b: string): number {
 export const READABLE_CONTRAST = 4.5;
 
 /** Whether names need colors for a dark or a light background. */
-export const modeOf = ({ colors }: Theme): Mode =>
-  contrast(colors.background, "#ffffff") >= contrast(colors.background, "#000000") ? "dark" : "light";
+export const brightnessOf = ({ background }: ThemeColors): Mode =>
+  contrast(background, "#ffffff") >= contrast(background, "#000000") ? "dark" : "light";
+
+/** The colors for a mode; a theme with a single version uses that one everywhere. */
+export const colorsFor = (theme: Theme, mode: Mode): ThemeColors =>
+  theme.colors[theme.modes.includes(mode) ? mode : (theme.modes[0] ?? mode)];
 
 export function resolveColors(colors: ThemeColors): Required<ThemeColors> {
   const { background, text, accent } = colors;
@@ -153,20 +167,19 @@ export function withColor(colors: ThemeColors, key: MainColor | ExtraColor, valu
     key === "text" ? ["muted", "control", "border"] :
     key === "accent" ? ["link"] : [];
   for (const extra of dependent) {
-    if (BUILT_IN_THEMES.some((theme) => theme.colors[extra] === next[extra])) delete next[extra];
+    if (BUILT_IN_THEMES.some(({ colors: { dark, light } }) => next[extra] === dark[extra] || next[extra] === light[extra])) delete next[extra];
   }
   return next;
 }
 
 /** CSS properties for the element that shows the theme; everything inside follows them. */
-export function themeStyle(theme: Theme, fontSize: number): Record<string, string> {
-  const colors = resolveColors(theme.colors);
-  const { layout } = theme;
+export function themeStyle(chosen: ThemeColors, layout: ThemeLayout, fontSize: number): Record<string, string> {
+  const colors = resolveColors(chosen);
   return {
-    "color-scheme": modeOf(theme),
+    "color-scheme": brightnessOf(chosen),
     ...Object.fromEntries(Object.entries(colors).map(([key, value]) => [`--${key}`, value])),
     "--overlay": `${colors.background}99`,
-    "--chat-font": FONTS[layout.font],
+    "--chat-font": fontStack(layout.font),
     "--chat-size": `${fontSize}px`,
     "--chat-line": String(layout.lineHeight),
     "--row-spacing": `${layout.spacing}px`,
@@ -192,28 +205,46 @@ export function parseColor(value: unknown): string | null {
 
 const newId = () => `custom-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
-/** Reads a saved or imported theme. Null without its main colors; other bad values get defaults. */
-export function parseTheme(value: any): Theme | null {
+function parseColors(value: any): ThemeColors | null {
   const colors: Partial<ThemeColors> = {};
   for (const key of [...MAIN_COLORS, ...EXTRA_COLORS]) {
-    const color = parseColor(value?.colors?.[key]);
+    const color = parseColor(value?.[key]);
     if (color) colors[key] = color;
   }
-  if (MAIN_COLORS.some((key) => !colors[key])) return null;
+  return MAIN_COLORS.every((key) => colors[key]) ? (colors as ThemeColors) : null;
+}
+
+/** Names that earlier versions saved. */
+const OLD_FONTS: Record<string, string> = { inter: "Inter", helvetica: "Helvetica Neue" };
+
+/** Reads a saved or imported theme. Null without main colors for any mode; other bad values get defaults. */
+export function parseTheme(value: any): Theme | null {
+  // Earlier versions had a single set of colors.
+  const single = parseColors(value?.colors);
+  const found: Partial<Record<Mode, ThemeColors | null>> = single
+    ? { [brightnessOf(single)]: single }
+    : { dark: parseColors(value?.colors?.dark), light: parseColors(value?.colors?.light) };
+  const usable = MODES.filter((mode) => found[mode]);
+  if (usable.length === 0) return null;
+  const wanted = single || !Array.isArray(value.modes) ? usable : usable.filter((mode) => value.modes.includes(mode));
 
   const layout: any = { ...LAYOUTS.twitch };
   for (const [key, fallback] of Object.entries(LAYOUTS.twitch)) {
     const saved = value.layout?.[key];
     if (typeof saved === typeof fallback) layout[key] = saved;
   }
-  if (!Object.hasOwn(FONTS, layout.font)) layout.font = LAYOUTS.twitch.font;
+  if (Object.hasOwn(OLD_FONTS, layout.font)) layout.font = OLD_FONTS[layout.font];
+  if (!/^[^"\\\p{Cc}]{1,100}$/u.test(layout.font)) layout.font = LAYOUTS.twitch.font;
   for (const [key, [min, max]] of Object.entries(LAYOUT_LIMITS)) layout[key] = Math.min(max, Math.max(min, layout[key]));
 
   const name = typeof value.name === "string" ? value.name.trim().slice(0, NAME_LENGTH) : "";
   const id = typeof value.id === "string" && value.id.startsWith("custom-") ? value.id : newId();
-  const theme: Theme = { id, name: name || "Theme", colors: colors as ThemeColors, layout, modes: [] };
-  theme.modes = Array.isArray(value.modes) ? MODES.filter((mode) => value.modes.includes(mode)) : [modeOf(theme)];
-  return theme;
+  return {
+    id, name: name || "Theme",
+    colors: { dark: found.dark ?? BASIC_COLORS.dark, light: found.light ?? BASIC_COLORS.light },
+    modes: wanted.length ? wanted : usable,
+    layout,
+  };
 }
 
 /** "Twitch" becomes "Twitch 2", or the next free number. */
@@ -230,8 +261,8 @@ export const copyTheme = (theme: Theme, themes: Theme[]): Theme =>
   ({ ...structuredClone(theme), id: newId(), name: freeName(theme.name, themes) });
 
 /** A plain theme to start from. */
-export const newTheme = (name: string, mode: Mode, themes: Theme[]): Theme =>
-  copyTheme({ id: "", name, colors: BASIC_COLORS[mode], layout: LAYOUTS.twitch, modes: [mode] }, themes);
+export const newTheme = (name: string, themes: Theme[]): Theme =>
+  copyTheme({ id: "", name, colors: BASIC_COLORS, modes: [...MODES], layout: { ...LAYOUTS.twitch, font: "system" } }, themes);
 
 export const exportTheme = ({ id: _, ...theme }: Theme): string => JSON.stringify(theme, null, 2);
 
@@ -244,7 +275,7 @@ export function readTheme(text: string): Theme | null {
   }
 }
 
-export const DEFAULT_THEMES: Record<Mode, string> = { dark: "twitch-dark", light: "twitch-light" };
+export const DEFAULT_THEME = "twitch";
 
 export const findTheme = (id: string, themes: Theme[]): Theme | undefined =>
   BUILT_IN_THEMES.find((theme) => theme.id === id) ?? themes.find((theme) => theme.id === id);

@@ -1,9 +1,9 @@
 import type { TextKey, Translate } from "../core/i18n";
 import type { Settings } from "../core/settings";
 import {
-  BUILT_IN_THEMES, contrast, copyTheme, DEFAULT_THEMES, EXTRA_COLORS, exportTheme, findTheme, FONTS, LAYOUT_LIMITS, MAIN_COLORS,
-  modeOf, MODES, newTheme, parseColor, READABLE_CONTRAST, readTheme, resolveColors, themeStyle, withColor,
-  type ExtraColor, type Font, type MainColor, type Mode, type Theme, type ThemeLayout,
+  brightnessOf, BUILT_IN_THEMES, contrast, copyTheme, DEFAULT_THEME, EXTRA_COLORS, exportTheme, findTheme, LAYOUT_LIMITS, MAIN_COLORS,
+  MODES, newTheme, parseColor, READABLE_CONTRAST, readTheme, resolveColors, SYSTEM_FONTS, themeStyle, withColor,
+  type ExtraColor, type MainColor, type Mode, type SystemFont, type Theme, type ThemeColors, type ThemeLayout,
 } from "../core/themes";
 import { demoFrame, demoRows } from "./demo";
 import { confirmButton, make } from "./dom";
@@ -15,6 +15,10 @@ interface ThemePanelOptions {
   change(settings: Settings): void;
   close(): void;
   saveFile(name: string, json: string): void;
+  /** The answer goes to `importText`. */
+  chooseFile(): void;
+  /** The answer goes to `setFonts`. */
+  askFonts(): void;
 }
 
 const SAVE_DELAY_MS = 400;
@@ -23,8 +27,8 @@ const FLASH_MS = 800;
 const SLOTS = { dark: "darkTheme", light: "lightTheme" } as const;
 const FLAGS = ["inset", "bar", "hover", "smallTime", "dimHistory", "separators", "alternate"] as const;
 
-export function applyTheme(element: HTMLElement, theme: Theme, fontSize: number): void {
-  for (const [name, value] of Object.entries(themeStyle(theme, fontSize))) element.style.setProperty(name, value);
+export function applyTheme(element: HTMLElement, colors: ThemeColors, layout: ThemeLayout, fontSize: number): void {
+  for (const [name, value] of Object.entries(themeStyle(colors, layout, fontSize))) element.style.setProperty(name, value);
 }
 
 /** Which color an element of the preview shows. */
@@ -43,11 +47,18 @@ function colorAt(target: Element): MainColor | ExtraColor | null {
  */
 export class ThemePanel {
   private theme: Theme = BUILT_IN_THEMES[0]!;
-  private previewMode: Mode | null = null;
+  /** The version being edited. */
+  private mode: Mode = "dark";
+  private previewBrightness: Mode | null = null;
+  /** Null until IINA answers. */
+  private fonts: string[] | null = null;
+  private readonly importField = make("textarea", { rows: 4, spellcheck: false });
+  private readonly saveError = make("p", { className: "error" });
   private saveTimer = 0;
   private readonly preview = make("div", { className: "preview" });
   private readonly controls = make("div", { className: "themeControls" });
   private readonly title = make("span", { className: "themeName" });
+  private readonly versionSwitch = make("span", { className: "versions" });
 
   constructor(private readonly root: HTMLElement, private readonly t: Translate, private readonly options: ThemePanelOptions) {
     this.preview.onclick = (event) => {
@@ -63,10 +74,8 @@ export class ThemePanel {
     this.preview.replaceChildren();
     const { themes } = options.settings();
 
-    const source = make("select", {}, ...MODES.map((mode) =>
-      make("optgroup", { label: t(mode === "dark" ? "darkThemes" : "lightThemes") },
-        ...[...BUILT_IN_THEMES, ...themes].filter((theme) => modeOf(theme) === mode)
-          .map(({ id, name }) => make("option", { value: id, textContent: name })))));
+    const source = make("select", {}, ...[...BUILT_IN_THEMES, ...themes].map(({ id, name }) =>
+      make("option", { value: id, textContent: name })));
     source.setAttribute("aria-label", t("copyTheme"));
 
     this.controls.replaceChildren(
@@ -75,7 +84,7 @@ export class ThemePanel {
           this.button("editTheme", () => this.openEditor(theme)))))] : []),
       make("section", {}, make("h2", { textContent: t("newTheme") }),
         make("div", { className: "field" }, t("newThemeHint"),
-          this.button("create", () => this.add(newTheme(t("newThemeName"), options.mode(), themes))))),
+          this.button("create", () => this.add(newTheme(t("newThemeName"), themes))))),
       make("section", {}, make("h2", { textContent: t("copyTheme") }),
         make("div", { className: "field" }, source,
           this.button("copy", () => this.add(copyTheme(findTheme(source.value, themes)!, themes))))),
@@ -86,8 +95,12 @@ export class ThemePanel {
 
   private openEditor(theme: Theme): void {
     this.theme = theme;
-    this.previewMode = null;
+    this.mode = theme.modes.includes(this.options.mode()) ? this.options.mode() : theme.modes[0]!;
+    this.previewBrightness = null;
+    this.saveError.textContent = "";
+    if (!this.fonts) this.options.askFonts();
     this.show(this.t("themes"), () => this.open(), theme.name, this.preview, this.controls);
+    this.root.querySelector(".themeBar")!.append(this.versionSwitch);
     this.drawPreview();
     this.drawControls();
     this.preview.scrollTop = 0;
@@ -111,12 +124,14 @@ export class ThemePanel {
 
   private drawPreview(): void {
     const settings = this.options.settings();
-    const mode = modeOf(this.theme);
-    applyTheme(this.preview, this.theme, settings.chatFontSize);
-    // Only names depend on the mode; everything else follows the CSS properties.
-    if (mode === this.previewMode) return;
-    this.previewMode = mode;
-    this.preview.replaceChildren(...demoFrame(demoRows(settings, mode, this.t), this.t));
+    const colors = this.theme.colors[this.mode];
+    applyTheme(this.preview, colors, this.theme.layout, settings.chatFontSize);
+    this.preview.classList.toggle("off", !this.theme.modes.includes(this.mode));
+    // Only names depend on the brightness; everything else follows the CSS properties.
+    const brightness = brightnessOf(colors);
+    if (brightness === this.previewBrightness) return;
+    this.previewBrightness = brightness;
+    this.preview.replaceChildren(...demoFrame(demoRows(settings, brightness, this.t), this.t));
   }
 
   private edit(change: Partial<Theme>): void {
@@ -146,7 +161,7 @@ export class ThemePanel {
     const settings = this.options.settings();
     const next = { ...settings, themes: settings.themes.filter(({ id }) => id !== this.theme.id) };
     for (const mode of MODES) {
-      if (next[SLOTS[mode]] === this.theme.id) next[SLOTS[mode]] = DEFAULT_THEMES[mode];
+      if (next[SLOTS[mode]] === this.theme.id) next[SLOTS[mode]] = DEFAULT_THEME;
     }
     this.options.change(next);
     this.open();
@@ -162,28 +177,47 @@ export class ThemePanel {
     const { t } = this;
     this.controls.replaceChildren(
       this.name(),
-      this.modes(),
-      this.colors(),
+      this.versions(),
       this.layout(),
       make("details", {}, make("summary", { textContent: t("exportTheme") }),
         make("div", { className: "buttons" }, this.copyText(),
-          this.button("saveThemeFile", () => this.options.saveFile(this.theme.name, exportTheme(this.theme))))),
+          this.button("saveThemeFile", () => this.options.saveFile(this.theme.name, exportTheme(this.theme)))), this.saveError),
       confirmButton(t("deleteTheme"), t("deleteThemeConfirm"), () => this.remove()),
     );
   }
 
-  /** In which lists of the settings the theme appears. */
-  private modes(): HTMLElement {
+  /** Switches between the dark and the light version, and turns each of them on or off. */
+  private versions(): HTMLElement {
     const { t } = this;
-    const boxes = MODES.map((mode) => {
-      const input = make("input", { type: "checkbox", checked: this.theme.modes.includes(mode) });
+    const root = make("section");
+    const draw = () => {
+      const { modes } = this.theme;
+      this.versionSwitch.replaceChildren(...MODES.map((mode) => {
+        const button = this.button(mode === "dark" ? "versionDark" : "versionLight", () => {
+          this.mode = mode;
+          this.drawPreview();
+          draw();
+        });
+        button.classList.toggle("active", mode === this.mode);
+        button.classList.toggle("off", !modes.includes(mode));
+        button.setAttribute("aria-pressed", String(mode === this.mode));
+        return button;
+      }));
+
+      const on = modes.includes(this.mode);
+      const input = make("input", { type: "checkbox", checked: on });
+      // Without any version there would be nothing to show.
+      input.disabled = on && modes.length === 1;
       input.onchange = () => {
-        const { modes } = this.theme;
-        this.edit({ modes: MODES.filter((other) => (other === mode ? input.checked : modes.includes(other))) });
+        this.edit({ modes: MODES.filter((mode) => (mode === this.mode ? input.checked : modes.includes(mode))) });
+        draw();
       };
-      return make("label", { className: "check" }, input, t(mode === "dark" ? "forDark" : "forLight"));
-    });
-    return make("div", { className: "field", title: t("useThemeHint") }, t("useTheme"), make("span", { className: "modes" }, ...boxes));
+      const label = make("label", { className: "check" }, input, t(this.mode === "dark" ? "hasDark" : "hasLight"));
+      if (input.disabled) label.title = t("needVersion");
+      root.replaceChildren(label, ...(on ? [this.colors()] : []));
+    };
+    draw();
+    return root;
   }
 
   private name(): HTMLElement {
@@ -204,7 +238,7 @@ export class ThemePanel {
     const updates: (() => void)[] = [];
     const update = () => {
       for (const one of updates) one();
-      const { background, text } = this.theme.colors;
+      const { background, text } = this.theme.colors[this.mode];
       warning.textContent = contrast(background, text) < READABLE_CONTRAST ? t("lowContrast") : "";
     };
 
@@ -214,7 +248,7 @@ export class ThemePanel {
       const auto = make("button", { type: "button", textContent: t("autoColor"), title: t("autoColorHint") });
       const extra = (EXTRA_COLORS as readonly string[]).includes(key);
       const set = (color: string | undefined) => {
-        this.edit({ colors: withColor(this.theme.colors, key, color) });
+        this.edit({ colors: { ...this.theme.colors, [this.mode]: withColor(this.theme.colors[this.mode], key, color) } });
         update();
       };
       picker.oninput = () => set(picker.value);
@@ -225,14 +259,14 @@ export class ThemePanel {
       hex.onchange = () => {
         const color = parseColor(hex.value);
         if (color) set(color);
-        hex.value = resolveColors(this.theme.colors)[key];
+        hex.value = resolveColors(this.theme.colors[this.mode])[key];
       };
       auto.onclick = () => set(undefined);
       updates.push(() => {
-        const color = resolveColors(this.theme.colors)[key];
+        const color = resolveColors(this.theme.colors[this.mode])[key];
         picker.value = color;
         if (document.activeElement !== hex) hex.value = color;
-        auto.classList.toggle("active", extra && !this.theme.colors[key]);
+        auto.classList.toggle("active", extra && !this.theme.colors[this.mode][key]);
       });
       for (const input of [hex, picker]) input.setAttribute("aria-label", t(`color_${key}`));
       // Not a label: a click on its text would press the first control, "Auto".
@@ -242,7 +276,7 @@ export class ThemePanel {
       return element;
     };
 
-    const section = make("section", {},
+    const section = make("div", {},
       make("p", { className: "hint", textContent: t("previewHint") }),
       ...MAIN_COLORS.map(row),
       warning,
@@ -252,12 +286,44 @@ export class ThemePanel {
     return section;
   }
 
+  setFonts(names: string[]): void {
+    this.fonts = names;
+    const select = this.controls.querySelector<HTMLSelectElement>("select.font");
+    if (select) this.fillFonts(select);
+  }
+
+  private fillFonts(select: HTMLSelectElement): void {
+    const { t, fonts } = this;
+    const { font } = this.theme.layout;
+    const system = Object.keys(SYSTEM_FONTS) as SystemFont[];
+    const names = [...(fonts ?? [])].sort((a, b) => a.localeCompare(b));
+    const known = names.includes(font) || (system as string[]).includes(font);
+    const option = (value: string, text = value) => make("option", { value, textContent: text });
+    select.replaceChildren(
+      // The theme can come from another Mac, and built-in ones name fonts of the websites.
+      ...(known ? [] : [option(font, fonts?.length ? t("fontMissing", font) : font)]),
+      make("optgroup", { label: "macOS" }, ...system.map((id) => option(id, t(`font_${id}`)))),
+      ...(names.length ? [make("optgroup", { label: t("installedFonts") }, ...names.map((name) => option(name)))] : []),
+    );
+    select.value = font;
+  }
+
+  notSaved(): void {
+    this.saveError.textContent = this.t("themeNotSaved");
+  }
+
+  /** Puts the text of a theme file into the import field. */
+  importText(text: string): void {
+    this.importField.value = text || "?";
+    this.importField.dispatchEvent(new Event("input"));
+  }
+
   private layout(): HTMLElement {
     const { t } = this;
     const set = (change: Partial<ThemeLayout>) => this.edit({ layout: { ...this.theme.layout, ...change } });
-    const font = make("select", {}, ...Object.keys(FONTS).map((id) => make("option", { value: id, textContent: t(`font_${id as Font}`) })));
-    font.value = this.theme.layout.font;
-    font.onchange = () => set({ font: font.value as Font });
+    const font = make("select", { className: "font" });
+    font.onchange = () => set({ font: font.value });
+    this.fillFonts(font);
 
     const range = (key: keyof typeof LAYOUT_LIMITS, step: number) => {
       const [min, max] = LAYOUT_LIMITS[key];
@@ -312,7 +378,9 @@ export class ThemePanel {
 
   private import(): HTMLElement {
     const { t } = this;
-    const field = make("textarea", { rows: 4, placeholder: t("importHint"), spellcheck: false });
+    const field = this.importField;
+    field.value = "";
+    field.placeholder = t("importHint");
     const name = make("input", { type: "text", maxLength: 40, spellcheck: false, autocomplete: "off" });
     const error = make("p", { className: "error" });
     const button = this.button("import", () => {
@@ -330,16 +398,14 @@ export class ThemePanel {
       if (theme && name.value === suggested) name.value = suggested = theme.name;
     };
     const section = make("section", {}, make("h2", { textContent: t("importTheme") }), field, error,
+      this.button("chooseFile", () => this.options.chooseFile()),
       make("label", { className: "field" }, t("themeName"), name), button);
     section.ondragover = (event) => event.preventDefault();
     section.ondrop = (event) => {
       const file = event.dataTransfer?.files[0];
       if (!file) return;
       event.preventDefault();
-      void file.text().then((text) => {
-        field.value = text;
-        field.dispatchEvent(new Event("input"));
-      });
+      void file.text().then((text) => this.importText(text));
     };
     return section;
   }

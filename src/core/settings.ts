@@ -1,4 +1,4 @@
-import { DEFAULT_THEMES, findTheme, parseTheme, type Theme } from "./themes";
+import { DEFAULT_THEME, findTheme, parseTheme, type Theme } from "./themes";
 
 /** Defaults follow Chatterino7 unless a comment says otherwise. */
 export interface PhraseRule {
@@ -70,8 +70,8 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: "iina",
-  darkTheme: DEFAULT_THEMES.dark,
-  lightTheme: DEFAULT_THEMES.light,
+  darkTheme: DEFAULT_THEME,
+  lightTheme: DEFAULT_THEME,
   themes: [],
   chatFontSize: 13,
   timestampFormat: "h:mm",
@@ -143,13 +143,12 @@ export function parseSettings(json: unknown): Settings {
   }
   for (const key of Object.keys(LIMITS) as (keyof typeof LIMITS)[]) settings[key] = clampSetting(key, settings[key]);
   settings.themes = Array.isArray(saved?.themes) ? saved.themes.map(parseTheme).filter((theme: Theme | null) => theme !== null) : [];
-  // Earlier versions saved a "look" for both modes.
-  if (saved?.look === "chatterino" && !saved.darkTheme) {
-    settings.darkTheme = "chatterino-dark";
-    settings.lightTheme = "chatterino-light";
+  for (const key of ["darkTheme", "lightTheme"] as const) {
+    // Earlier versions saved a "look" for both modes, then built-in themes like "kick-dark".
+    if (saved?.look === "chatterino" && !saved[key]) settings[key] = "chatterino";
+    settings[key] = settings[key].replace(/^(twitch|kick|chatterino)-(dark|light)$/, "$1");
+    if (!findTheme(settings[key], settings.themes)) settings[key] = DEFAULT_THEME;
   }
-  if (!findTheme(settings.darkTheme, settings.themes)) settings.darkTheme = DEFAULT_THEMES.dark;
-  if (!findTheme(settings.lightTheme, settings.themes)) settings.lightTheme = DEFAULT_THEMES.light;
   if (!["iina", "macos", "dark", "light"].includes(settings.theme)) settings.theme = DEFAULT_SETTINGS.theme;
   if (!TIMESTAMP_FORMATS.includes(settings.timestampFormat)) settings.timestampFormat = DEFAULT_SETTINGS.timestampFormat;
   return settings;

@@ -4,7 +4,7 @@ import { emoteGroups } from "../core/emoteGroups";
 import { languageOf, translator, type Language, type TextKey, type Translate } from "../core/i18n";
 import { channelId, channelUrl, type KickRequest, type ToMain, type ToPage } from "../core/protocol";
 import { parseSettings, type Settings } from "../core/settings";
-import { DEFAULT_THEMES, findTheme, modeOf, type Theme } from "../core/themes";
+import { brightnessOf, colorsFor, DEFAULT_THEME, findTheme, type Theme, type ThemeColors } from "../core/themes";
 import { TwitchAccount } from "./account";
 import { AccountPanel } from "./accountPanel";
 import { Composer } from "./composer";
@@ -72,7 +72,7 @@ class App {
   private choosing = false;
   private readonly view: ChatView;
   private readonly panel: SettingsPanel;
-  private readonly themePanel: ThemePanel;
+  readonly themePanel: ThemePanel;
   private readonly account: TwitchAccount;
   private readonly accountPanel: AccountPanel;
   private readonly composer: Composer;
@@ -106,7 +106,7 @@ class App {
     this.view = new ChatView(
       byId("chat"),
       () => this.session?.store.messages.filter((message) => !this.session!.chat.isHidden(message)) ?? [],
-      (message) => buildRow(message, { settings: this.settings, theme: modeOf(this.theme), t, ...this.rowContext() }),
+      (message) => buildRow(message, { settings: this.settings, theme: brightnessOf(this.colors), t, ...this.rowContext() }),
       (following) => (byId("jump").hidden = following),
     );
     this.panel = new SettingsPanel(byId("settings"), t, settings, (next) => this.changeSettings(next), this.accountPanel.element,
@@ -117,6 +117,8 @@ class App {
       change: (next) => this.changeSettings(next),
       close: () => this.showSettings(true),
       saveFile: (name, json) => post("saveTheme", { name, json }),
+      chooseFile: () => post("chooseTheme", {}),
+      askFonts: () => post("askFonts", {}),
     });
 
     for (const element of document.querySelectorAll<HTMLElement>("[data-text]")) {
@@ -207,7 +209,11 @@ class App {
 
   private get theme(): Theme {
     const { darkTheme, lightTheme, themes } = this.settings;
-    return findTheme(this.mode === "dark" ? darkTheme : lightTheme, themes) ?? findTheme(DEFAULT_THEMES[this.mode], [])!;
+    return findTheme(this.mode === "dark" ? darkTheme : lightTheme, themes) ?? findTheme(DEFAULT_THEME, [])!;
+  }
+
+  private get colors(): ThemeColors {
+    return colorsFor(this.theme, this.mode);
   }
 
   macosTheme(dark: boolean): void {
@@ -275,7 +281,7 @@ class App {
   }
 
   private applyLook(): void {
-    applyTheme(document.documentElement, this.theme, this.settings.chatFontSize);
+    applyTheme(document.documentElement, this.colors, this.theme.layout, this.settings.chatFontSize);
     this.view.reset();
     this.askMacosTheme();
   }
@@ -337,6 +343,9 @@ listen("kickAnswer", ({ id, json }) => kickRequests.get(id)?.(json));
 listen("account", ({ json }) => accountRead?.(json));
 listen("accountNotSaved", () => app?.accountNotSaved());
 listen("watched", (state) => app?.watched(state));
+listen("fonts", ({ names }) => app?.themePanel.setFonts(names));
+listen("themeFile", ({ text }) => app?.themePanel.importText(text));
+listen("themeNotSaved", () => app?.themePanel.notSaved());
 listen("macosTheme", ({ dark }) => app?.macosTheme(dark));
 
 const reportVisible = () => {
