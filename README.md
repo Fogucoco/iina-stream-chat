@@ -13,6 +13,10 @@ An [IINA](https://iina.io) plugin that shows live Twitch and Kick chat in IINA's
 
 The line under the channel name shows the viewers, how long the stream lasts, and how long you have watched: since you opened the stream, and this channel in all. Pauses do not count. Watch times stay on your Mac, in the plugin's preferences. Twitch tells viewers and duration only after a login.
 
+## Themes
+
+The settings have one theme for dark mode and one for light mode, with Twitch, Kick and Chatterino built in. "Create or edit a theme" opens an editor with a preview of every kind of message. Three colors are enough for a theme; the other colors, the font and the row layout can be changed too. Themes can be shared as text or as a file. kick.com has no light theme, so the light Kick theme is this plugin's own.
+
 ## Twitch login
 
 Open the plugin's settings, choose "Log in with Twitch" and confirm the code in the browser. The plugin asks only for permission to send messages, to read your block list and to read your emotes. The login is stored in the macOS Keychain. Twitch ends it after 30 days without use.
@@ -30,7 +34,7 @@ In the message field:
 npm install
 npm run check   # type check and unit tests
 npm run build   # writes dist/iina-stream-chat.iinaplugin
-npm run preview # writes dist/preview/index.html with every look and theme side by side
+npm run preview # writes dist/preview/index.html with the built-in themes side by side
 npm run link    # symlinks the build into IINA's plugins folder
 ```
 

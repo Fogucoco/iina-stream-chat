@@ -98,7 +98,7 @@ function modesOfEvent(data: any): KickModes {
   };
 }
 
-function badgeOf(title: string, file: string): Badge {
+export function kickBadge(title: string, file: string): Badge {
   const srcset = [18, 36].map((size) => ({ url: `kick/${file}-${size}.webp`, density: size / 18 }));
   return { title, images: { srcset, animated: false, width: 18, height: 18 } };
 }
@@ -220,9 +220,9 @@ export class KickChat extends Chat<KickEvent> {
     }
     if (type === "sub_gifter") {
       const step = GIFT_STEPS.findLast((value) => value <= count);
-      if (step) return badgeOf(`Gifted ${count} sub${count === 1 ? "" : "s"}`, `gift-${step}`);
+      if (step) return kickBadge(`Gifted ${count} sub${count === 1 ? "" : "s"}`, `gift-${step}`);
     }
-    return Object.hasOwn(BADGE_TITLES, type) ? badgeOf(BADGE_TITLES[type]!, type) : undefined;
+    return Object.hasOwn(BADGE_TITLES, type) ? kickBadge(BADGE_TITLES[type]!, type) : undefined;
   }
 
   private banned(data: any, time: number, store: MessageStore, recent: boolean): void {

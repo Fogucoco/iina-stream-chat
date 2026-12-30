@@ -23,6 +23,8 @@ export interface ToMain {
   /** The channel whose chat is open, or an empty string. */
   channel: { id: string };
   settings: { json: string };
+  /** Writes a theme file and shows it in Finder. */
+  saveTheme: { name: string; json: string };
   saveAccount: { json: string };
   readAccount: Record<string, never>;
   /** Asks for `macosTheme`. */

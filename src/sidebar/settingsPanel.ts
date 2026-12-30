@@ -4,6 +4,8 @@ import {
   clampSetting, DEFAULT_SETTINGS, EVENT_HIGHLIGHTS, HIGHLIGHT_COLOR, LIMITS, TIMESTAMP_FORMATS,
   type PhraseRule, type Settings,
 } from "../core/settings";
+import { confirmButton, groupedSelect, make } from "./dom";
+import { themeGroups } from "./themePanel";
 
 type Change = (settings: Settings) => void;
 
@@ -16,14 +18,6 @@ const BADGES: [string, string][] = [
 ];
 
 const MODIFIER_KEYS = new Set(["Meta", "Control", "Alt", "Shift", "CapsLock", "Fn", "Dead"]);
-
-function make<K extends keyof HTMLElementTagNameMap>(
-  tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]
-): HTMLElementTagNameMap[K] {
-  const element = Object.assign(document.createElement(tag), props);
-  element.append(...children);
-  return element;
-}
 
 /** Turns a key press into the format of IINA's menu shortcuts, such as "Meta+Shift+c". */
 export function hotkeyFromEvent(event: KeyboardEvent): string | null {
@@ -41,9 +35,6 @@ export function hotkeyLabel(hotkey: string): string {
   return parts.map((part, i) => (i === parts.length - 1 ? part.toUpperCase() : (symbols[part] ?? part))).join("");
 }
 
-const RESET_COOLDOWN_MS = 1500;
-const RESET_WINDOW_MS = 5000;
-
 export class SettingsPanel {
   constructor(
     private readonly root: HTMLElement,
@@ -52,6 +43,7 @@ export class SettingsPanel {
     private readonly onChange: Change,
     /** Shown first; it draws itself. */
     private readonly account: HTMLElement,
+    private readonly editTheme: () => void,
   ) {}
 
   /** Draws the panel; called each time it opens. */
@@ -63,10 +55,7 @@ export class SettingsPanel {
     this.root.replaceChildren(
       this.account,
       section("appearance",
-        this.select("look", "look", [["chatterino", "Chatterino"], ["twitch", "Twitch"]]),
-        this.select("theme", "theme", [
-          ["iina", t("themeIina")], ["macos", t("themeMacos")], ["dark", t("themeDark")], ["light", t("themeLight")],
-        ]),
+        ...this.themes(),
         this.number("fontSize", "fontSize"),
         this.select("timestamps", "timestampFormat", TIMESTAMP_FORMATS.map((format) => [format, format || t("off")])),
         this.checkbox("emotes", "emotes"),
@@ -122,6 +111,30 @@ export class SettingsPanel {
     return this.toggle(this.t(label), this.settings[key], (on) => this.set(key, on));
   }
 
+  private themes(): HTMLElement[] {
+    const { t } = this;
+    const theme = (label: TextKey, key: "darkTheme" | "lightTheme") => {
+      const select = groupedSelect(themeGroups(this.settings.themes, t), this.settings[key]);
+      select.onchange = () => this.set(key, select.value);
+      return make("label", { className: "field" }, t(label), select);
+    };
+    const dark = theme("darkTheme", "darkTheme");
+    const light = theme("lightTheme", "lightTheme");
+    const mode = this.select("mode", "theme", [
+      ["iina", t("themeIina")], ["macos", t("themeMacos")], ["dark", t("themeDark")], ["light", t("themeLight")],
+    ]);
+    // A theme that the mode never uses would only be in the way.
+    const update = () => {
+      dark.hidden = this.settings.theme === "light";
+      light.hidden = this.settings.theme === "dark";
+    };
+    mode.addEventListener("change", update);
+    update();
+    const edit = make("button", { type: "button", className: "wide", textContent: t("editThemes") });
+    edit.onclick = () => this.editTheme();
+    return [mode, dark, light, edit];
+  }
+
   private number(label: TextKey, key: keyof typeof LIMITS): HTMLElement {
     const [min, max] = LIMITS[key];
     const input = make("input", { type: "number", min: String(min), max: String(max), value: String(this.settings[key]) });
@@ -140,7 +153,7 @@ export class SettingsPanel {
     return select;
   }
 
-  private select(label: TextKey, key: "look" | "theme" | "timestampFormat", options: [string, string][]): HTMLElement {
+  private select(label: TextKey, key: "theme" | "timestampFormat", options: [string, string][]): HTMLElement {
     return make("label", { className: "field" }, this.t(label),
       this.dropdown(options, this.settings[key], (value) => this.set(key, value as never)));
   }
@@ -236,25 +249,13 @@ export class SettingsPanel {
     return make("div", { className: "field" }, this.t("hotkey"), make("span", {}, record, " ", clear));
   }
 
-  /** Resets on the second click. The button ignores clicks for a moment after the first one. */
+  /** The user's own themes stay: they are work, not a choice. */
   private reset(): HTMLElement {
-    const button = make("button", { type: "button", className: "reset", textContent: this.t("reset") });
-    const arm = (armed: boolean) => {
-      button.classList.toggle("armed", armed);
-      button.textContent = this.t(armed ? "resetConfirm" : "reset");
-    };
-    button.onclick = () => {
-      if (!button.classList.contains("armed")) {
-        arm(true);
-        button.disabled = true;
-        setTimeout(() => (button.disabled = false), RESET_COOLDOWN_MS);
-        setTimeout(() => arm(false), RESET_COOLDOWN_MS + RESET_WINDOW_MS);
-        return;
-      }
-      const settings = { ...DEFAULT_SETTINGS, edgeHintSeen: this.settings.edgeHintSeen };
+    return confirmButton(this.t("reset"), this.t("resetConfirm"), () => {
+      const { edgeHintSeen, themes } = this.settings;
+      const settings = { ...DEFAULT_SETTINGS, edgeHintSeen, themes };
       this.onChange(settings);
       this.render(settings);
-    };
-    return button;
+    });
   }
 }

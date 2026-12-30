@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark" data-look="twitch">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://static-cdn.jtvnw.net https://cdn.betterttv.net https://cdn.frankerfacez.com https://cdn.7tv.app https://fourtf.com https://pajbot.com https://media4.giphy.com https://files.kick.com https://ext.cdn.kick.com https://d3aqoihi2n8ty8.cloudfront.net; connect-src https://id.twitch.tv https://api.twitch.tv wss://irc-ws.chat.twitch.tv wss://events.7tv.io wss://sockets.betterttv.net https://recent-messages.robotty.de https://7tv.io https://api.betterttv.net https://api.frankerfacez.com https://api.chatterino.com https://kick.com wss://*.pusher.com; form-action 'none'; base-uri 'none'" />
@@ -19,7 +19,7 @@
         <svg viewBox="0 0 16 16"><path d="M2 4.5h7M13 4.5h1M2 11.5h1M7 11.5h7" /><circle cx="11" cy="4.5" r="2" /><circle cx="5" cy="11.5" r="2" /></svg>
       </button>
     </header>
-    <div id="info" hidden></div>
+    <div id="info" class="info" hidden></div>
     <div id="hint">
       <span data-text="edgeHint"></span>
       <button id="hintClose" type="button" data-text="gotIt"></button>
@@ -33,7 +33,7 @@
         </form>
         <p id="inputError" class="error"></p>
       </div>
-      <div id="chat" tabindex="-1"></div>
+      <div id="chat" class="messages" tabindex="-1"></div>
       <div id="bottom">
         <button id="jump" type="button" data-text="jumpToBottom" hidden></button>
         <form id="compose" hidden>

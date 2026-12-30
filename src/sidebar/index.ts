@@ -4,6 +4,7 @@ import { emoteGroups } from "../core/emoteGroups";
 import { languageOf, translator, type Language, type TextKey, type Translate } from "../core/i18n";
 import { channelId, channelUrl, type KickRequest, type ToMain, type ToPage } from "../core/protocol";
 import { parseSettings, type Settings } from "../core/settings";
+import { DEFAULT_THEMES, findTheme, modeOf, type Theme } from "../core/themes";
 import { TwitchAccount } from "./account";
 import { AccountPanel } from "./accountPanel";
 import { Composer } from "./composer";
@@ -13,6 +14,7 @@ import { keepKeyboardInFields } from "./keyboard";
 import { KickSession, type AskKick } from "./kickSession";
 import { buildRow } from "./rows";
 import { SettingsPanel } from "./settingsPanel";
+import { applyTheme, ThemePanel } from "./themePanel";
 import { TwitchSession } from "./twitchSession";
 import { ChatView } from "./view";
 
@@ -70,6 +72,7 @@ class App {
   private choosing = false;
   private readonly view: ChatView;
   private readonly panel: SettingsPanel;
+  private readonly themePanel: ThemePanel;
   private readonly account: TwitchAccount;
   private readonly accountPanel: AccountPanel;
   private readonly composer: Composer;
@@ -103,10 +106,17 @@ class App {
     this.view = new ChatView(
       byId("chat"),
       () => this.session?.store.messages.filter((message) => !this.session!.chat.isHidden(message)) ?? [],
-      (message) => buildRow(message, { settings: this.settings, theme: this.theme, t, ...this.rowContext() }),
+      (message) => buildRow(message, { settings: this.settings, theme: modeOf(this.theme), t, ...this.rowContext() }),
       (following) => (byId("jump").hidden = following),
     );
-    this.panel = new SettingsPanel(byId("settings"), t, settings, (next) => this.changeSettings(next), this.accountPanel.element);
+    this.panel = new SettingsPanel(byId("settings"), t, settings, (next) => this.changeSettings(next), this.accountPanel.element,
+      () => this.themePanel.open(this.theme.id));
+    this.themePanel = new ThemePanel(byId("settings"), t, {
+      settings: () => this.settings,
+      change: (next) => this.changeSettings(next),
+      close: () => this.showSettings(true),
+      saveFile: (name, json) => post("saveTheme", { name, json }),
+    });
 
     for (const element of document.querySelectorAll<HTMLElement>("[data-text]")) {
       element.textContent = t(element.dataset.text as TextKey);
@@ -187,11 +197,16 @@ class App {
     this.session?.notice(this.t("accountNotSaved"));
   }
 
-  private get theme(): "dark" | "light" {
+  private get mode(): "dark" | "light" {
     const { theme } = this.settings;
     if (theme === "dark" || theme === "light") return theme;
     const dark = theme === "macos" ? (this.macosDark ?? iinaDark.matches) : iinaDark.matches;
     return dark ? "dark" : "light";
+  }
+
+  private get theme(): Theme {
+    const { darkTheme, lightTheme, themes } = this.settings;
+    return findTheme(this.mode === "dark" ? darkTheme : lightTheme, themes) ?? findTheme(DEFAULT_THEMES[this.mode], [])!;
   }
 
   macosTheme(dark: boolean): void {
@@ -243,6 +258,7 @@ class App {
   }
 
   private showSettings(show: boolean): void {
+    this.themePanel.leave();
     byId("settings").hidden = !show;
     byId("gear").classList.toggle("active", show);
     if (show) this.panel.render(this.settings);
@@ -258,10 +274,7 @@ class App {
   }
 
   private applyLook(): void {
-    const root = document.documentElement;
-    root.dataset.theme = this.theme;
-    root.dataset.look = this.settings.look;
-    root.style.setProperty("--font-size", `${this.settings.fontSize}px`);
+    applyTheme(document.documentElement, this.theme, this.settings.fontSize);
     this.view.reset();
     this.askMacosTheme();
   }

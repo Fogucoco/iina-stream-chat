@@ -1,3 +1,5 @@
+import { DEFAULT_THEMES, findTheme, parseTheme, type Theme } from "./themes";
+
 /** Defaults follow Chatterino7 unless a comment says otherwise. */
 export interface PhraseRule {
   pattern: string;
@@ -37,9 +39,13 @@ export const TIMESTAMP_FORMATS = ["", "h:mm", "hh:mm", "h:mm a", "hh:mm a", "h:m
 export const HIGHLIGHT_COLOR = "#7f3f49";
 
 export interface Settings {
-  look: "chatterino" | "twitch";
-  /** "iina" follows the theme set in IINA, "macos" the one of the whole system. */
+  /** Whether to use the dark or the light theme: "iina" follows IINA, "macos" the whole system. */
   theme: "iina" | "macos" | "dark" | "light";
+  /** Ids of built-in themes or of those in `themes`. */
+  darkTheme: string;
+  lightTheme: string;
+  /** Made or imported by the user. */
+  themes: Theme[];
   fontSize: number;
   timestampFormat: string;
   emotes: boolean;
@@ -62,8 +68,10 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  look: "twitch",
   theme: "iina",
+  darkTheme: DEFAULT_THEMES.dark,
+  lightTheme: DEFAULT_THEMES.light,
+  themes: [],
   fontSize: 16,
   timestampFormat: "h:mm",
   emotes: true,
@@ -128,7 +136,14 @@ export function parseSettings(json: unknown): Settings {
   settings.highlightBadges = readList(saved?.highlightBadges, { badge: "", color: HIGHLIGHT_COLOR });
   settings.ignorePhrases = readList(saved?.ignorePhrases, { ...rule, block: false, replacement: "***" });
   for (const key of Object.keys(LIMITS) as (keyof typeof LIMITS)[]) settings[key] = clampSetting(key, settings[key]);
-  if (!["chatterino", "twitch"].includes(settings.look)) settings.look = DEFAULT_SETTINGS.look;
+  settings.themes = Array.isArray(saved?.themes) ? saved.themes.map(parseTheme).filter((theme: Theme | null) => theme !== null) : [];
+  // Earlier versions saved a "look" for both modes.
+  if (saved?.look === "chatterino" && !saved.darkTheme) {
+    settings.darkTheme = "chatterino-dark";
+    settings.lightTheme = "chatterino-light";
+  }
+  if (!findTheme(settings.darkTheme, settings.themes)) settings.darkTheme = DEFAULT_THEMES.dark;
+  if (!findTheme(settings.lightTheme, settings.themes)) settings.lightTheme = DEFAULT_THEMES.light;
   if (!["iina", "macos", "dark", "light"].includes(settings.theme)) settings.theme = DEFAULT_SETTINGS.theme;
   if (!TIMESTAMP_FORMATS.includes(settings.timestampFormat)) settings.timestampFormat = DEFAULT_SETTINGS.timestampFormat;
   return settings;

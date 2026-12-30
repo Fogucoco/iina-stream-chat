@@ -1,4 +1,5 @@
 import { EMOTE_TABS, type EmoteGroup, type EmoteTab } from "../core/emoteGroups";
+import type { Emote, ImageSet } from "../core/emotes";
 import type { Translate } from "../core/i18n";
 
 interface EmoteMenuOptions {
@@ -9,7 +10,47 @@ interface EmoteMenuOptions {
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-/** The menu with all emotes that the user can send. Its images do not move, to keep it light. */
+function emoteImage(name: string, srcset: ImageSet["srcset"]): HTMLImageElement {
+  const img = document.createElement("img");
+  img.decoding = "async";
+  img.alt = name;
+  img.srcset = srcset.map(({ url, density }) => `${url} ${density}x`).join(", ");
+  return img;
+}
+
+/** Puts an emote into a button. It moves only under the pointer, to keep hundreds of them light. */
+function showEmote(button: HTMLButtonElement, emote: Emote): void {
+  let still: HTMLElement;
+  let hovered = false;
+  const img = emoteImage(emote.name, []);
+  img.loading = "lazy";
+  if (emote.animated && !emote.still) {
+    // BetterTTV has no still versions: keep the first frame.
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      canvas.getContext("2d")?.drawImage(img, 0, 0);
+      still = canvas;
+      if (img.isConnected) img.replaceWith(canvas);
+    };
+  }
+  img.srcset = (emote.still ?? emote.srcset).map(({ url, density }) => `${url} ${density}x`).join(", ");
+  still = img;
+  button.append(img);
+  if (!emote.animated) return;
+  button.onmouseenter = () => {
+    hovered = true;
+    const moving = emoteImage(emote.name, emote.srcset);
+    moving.onload = () => hovered && button.replaceChildren(moving);
+  };
+  button.onmouseleave = () => {
+    hovered = false;
+    button.replaceChildren(still);
+  };
+}
+
+/** The menu with all emotes that the user can send. */
 export class EmoteMenu {
   private readonly root = byId("emoteMenu");
   private readonly search = byId<HTMLInputElement>("emoteSearch");
@@ -89,12 +130,7 @@ export class EmoteMenu {
         button.type = "button";
         button.title = emote.name;
         button.dataset.emote = emote.name;
-        const img = document.createElement("img");
-        img.loading = "lazy";
-        img.decoding = "async";
-        img.alt = emote.name;
-        img.srcset = (emote.still ?? emote.srcset).map(({ url, density }) => `${url} ${density}x`).join(", ");
-        button.append(img);
+        showEmote(button, emote);
         return button;
       }));
       return section;

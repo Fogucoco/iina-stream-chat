@@ -177,6 +177,7 @@ export function buildRow(message: Message, context: RowContext): HTMLElement {
   }
   if (message.disabled) row.classList.add("disabled");
   if (message.recent) row.classList.add("recent");
+  if (message.key % 2) row.classList.add("odd");
 
   if (message.reply) {
     const { userId, name, color, text, action } = message.reply;

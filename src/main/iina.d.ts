@@ -10,6 +10,11 @@ declare const iina: {
   console: { log(message: string): void };
   core: { window: { loaded: boolean } };
   event: { on(name: string, callback: (...args: unknown[]) => void): string };
+  file: {
+    /** "@data/" is the plugin's own folder and needs no permission. */
+    write(path: string, content: string): void;
+    showInFinder(path: string): void;
+  };
   http: {
     get(url: string, options: { headers?: Record<string, string> }): Promise<IinaHttpResponse>;
     post(

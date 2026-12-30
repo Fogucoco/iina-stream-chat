@@ -5,7 +5,7 @@ import { channelId, type KickRequest, type ToMain, type ToPage } from "../core/p
 import { parseSettings } from "../core/settings";
 import { WatchTime } from "./watchTime";
 
-const { core, event, http, menu, mpv, preferences, sidebar, standaloneWindow, utils } = iina;
+const { core, event, file, http, menu, mpv, preferences, sidebar, standaloneWindow, utils } = iina;
 
 /** Longer than IINA's 0.24 s sidebar animation, so that hiding starts after showing has ended. */
 const PRESELECT_MS = 350;
@@ -144,6 +144,11 @@ function setUpSidebar(): void {
       (response) => post("kickAnswer", { id: request.id, json: response.data }),
       () => post("kickAnswer", { id: request.id, json: null }),
     );
+  });
+  listen("saveTheme", ({ name, json }) => {
+    const path = `@data/${name.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "theme"}.json`;
+    file.write(path, json);
+    file.showInFinder(path);
   });
   listen("settings", ({ json }) => {
     preferences.set("settings", json);

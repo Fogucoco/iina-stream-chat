@@ -27,7 +27,9 @@ async function load() {
     onMessage: (name: string, callback: (data: unknown) => void) => (pageListeners[`theme:${name}`] = callback),
   };
   const mpv = { getFlag: vi.fn(() => false), getString: () => "https://www.twitch.tv/Some_Channel" };
+  const file = { write: vi.fn(), showInFinder: vi.fn() };
   vi.stubGlobal("iina", {
+    file,
     standaloneWindow,
     core: { window }, menu, sidebar,
     event: { on: (name: string, callback: () => void) => (events[name] = callback) },
@@ -39,7 +41,7 @@ async function load() {
     },
   });
   await import("../src/main/index");
-  return { events, keychainWrite, menu, mpv, pageListeners, setPreference, sidebar, standaloneWindow, window };
+  return { events, file, keychainWrite, menu, mpv, pageListeners, setPreference, sidebar, standaloneWindow, window };
 }
 
 describe("main script", () => {
@@ -104,5 +106,15 @@ describe("main script", () => {
     vi.advanceTimersByTime(60_000);
     expect(mpv.getFlag).not.toHaveBeenCalled();
     expect(setPreference).not.toHaveBeenCalled();
+  });
+
+  it("writes theme files only into the plugin's own folder", async () => {
+    const { events, file, pageListeners, window } = await load();
+    window.loaded = true;
+    events["iina.window-loaded"]!();
+    pageListeners.saveTheme!({ name: "../../Моя тема 2", json: "{}" });
+    expect(file.write).toHaveBeenLastCalledWith("@data/Моя тема 2.json", "{}");
+    pageListeners.saveTheme!({ name: "../", json: "{}" });
+    expect(file.showInFinder).toHaveBeenLastCalledWith("@data/theme.json");
   });
 });

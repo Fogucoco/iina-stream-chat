@@ -87,6 +87,12 @@ describe("settings", () => {
     expect(parseSettings('{"theme":"macos"}').theme).toBe("macos");
   });
 
+  it("turns the old Chatterino style into its themes and drops unknown ones", () => {
+    expect(parseSettings('{"look":"chatterino"}')).toMatchObject({ darkTheme: "chatterino-dark", lightTheme: "chatterino-light" });
+    expect(parseSettings('{"look":"twitch"}')).toEqual(DEFAULT_SETTINGS);
+    expect(parseSettings('{"darkTheme":"custom-gone","themes":[{"name":"broken"}, null]}')).toEqual(DEFAULT_SETTINGS);
+  });
+
   it("keeps saved values", () => {
     const saved = { ...DEFAULT_SETTINGS, fontSize: 20, ignorePhrases: [{ ...rule, pattern: "x", block: true, replacement: "" }] };
     expect(parseSettings(JSON.stringify(saved))).toEqual(saved);
