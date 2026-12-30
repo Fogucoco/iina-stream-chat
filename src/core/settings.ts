@@ -28,7 +28,7 @@ export interface IgnorePhrase extends PhraseRule {
 
 /** Highlights that depend on the kind of message, in the order Chatterino checks them. */
 export const EVENT_HIGHLIGHTS = [
-  "firstMessage", "watchStreak", "subscription", "announcement", "channelPoints", "notification",
+  "firstMessage", "watchStreak", "subscription", "username", "thread", "announcement", "channelPoints", "notification",
 ] as const;
 export type EventHighlight = (typeof EVENT_HIGHLIGHTS)[number];
 
@@ -74,7 +74,7 @@ export const DEFAULT_SETTINGS: Settings = {
   historyLimit: 800,
   messageLimit: 1000,
   eventHighlights: {
-    firstMessage: true, watchStreak: true, subscription: true,
+    firstMessage: true, watchStreak: true, subscription: true, username: true, thread: true,
     announcement: true, channelPoints: true, notification: true,
   },
   highlightPhrases: [],

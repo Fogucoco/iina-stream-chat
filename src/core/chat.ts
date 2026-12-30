@@ -1,5 +1,6 @@
 // Ported from Chatterino7 (messages/MessageBuilder.cpp, common/Channel.cpp). See THIRD_PARTY.md.
 import type { BadgeStore } from "./badges";
+import type { Chatter } from "./completion";
 import { twitchEmote, type Emote, type EmoteStore } from "./emotes";
 import { makeHighlighter, type Highlighter } from "./highlights";
 import type { TextKey, Translate } from "./i18n";
@@ -10,6 +11,7 @@ import { buildWords, type Word } from "./words";
 
 const SHORT_TEXT_LIMIT = 50;
 const MAX_KNOWN_COLORS = 5000;
+const MAX_CHATTERS = 5000;
 
 export const shorten = (text: string) =>
   text.length > SHORT_TEXT_LIMIT ? `${text.slice(0, SHORT_TEXT_LIMIT)}…` : text;
@@ -20,6 +22,12 @@ export abstract class Chat<Event> {
   protected highlight!: Highlighter;
   protected ignores!: IgnoreRules;
   protected settings!: Settings;
+  /** The logged-in user, or empty strings. */
+  protected self = { id: "", login: "" };
+  /** Ids of the users that the logged-in user has blocked. */
+  blocked: ReadonlySet<string> = new Set();
+  /** People who wrote here, by login; the latest is last. */
+  private readonly chatters = new Map<string, string>();
   protected readonly nativeEmote: (id: string, name: string) => Emote = twitchEmote;
 
   constructor(
@@ -38,17 +46,40 @@ export abstract class Chat<Event> {
 
   applySettings(settings: Settings): void {
     this.settings = settings;
-    this.highlight = makeHighlighter(settings);
+    this.highlight = makeHighlighter(settings, this.self.login);
     this.ignores = makeIgnoreRules(settings.ignorePhrases);
+  }
+
+  setSelf(self: { id: string; login: string }): void {
+    this.self = self;
+    this.applySettings(this.settings);
+  }
+
+  /** Whether the logged-in user caused this event. */
+  isOwn(_event: Event): boolean {
+    return false;
+  }
+
+  protected rememberChatter(login: string, name: string): void {
+    this.chatters.delete(login);
+    if (this.chatters.size >= MAX_CHATTERS) this.chatters.delete(this.chatters.keys().next().value!);
+    this.chatters.set(login, name);
+  }
+
+  /** People who wrote here, the latest first. */
+  recentChatters(): Chatter[] {
+    return [...this.chatters].map(([login, name]) => ({ login, name })).reverse();
   }
 
   system(text: string, time = Date.now(), fields: Partial<Message> = {}): Message {
     return newMessage({ kind: "system", time, text, words: [{ type: "text", text }], ...fields });
   }
 
-  /** Splits a message into words again, after more emotes have loaded. */
+  /** Builds words and badges again, after more emotes or badges have loaded. */
   rebuildWords(message: Message): void {
-    if (message.source) message.words = this.words(message);
+    if (!message.source) return;
+    message.words = this.words(message);
+    if (message.source.badges) message.badges = message.source.badges();
   }
 
   protected words(message: Message): Word[] {
@@ -57,6 +88,8 @@ export abstract class Chat<Event> {
       nativeEmote: this.nativeEmote,
       userColor: (login) => this.colors.get(login),
       gigantify: message.source!.gigantify,
+      bits: message.source!.bits,
+      findCheer: (word) => this.emotes.cheers.find(word),
     });
   }
 
@@ -111,7 +144,8 @@ export abstract class Chat<Event> {
 
   /** Whether the settings hide this message. */
   isHidden(message: Message): boolean {
-    return (message.disabled && this.settings.hideDeleted) ||
+    return this.blocked.has(message.userId) ||
+      (message.disabled && this.settings.hideDeleted) ||
       (message.moderation !== undefined && this.settings.hideModerationNotices);
   }
 }

@@ -3,6 +3,9 @@ import { channelFromInput, type ChannelRef } from "../core/channel";
 import { languageOf, translator, type TextKey, type Translate } from "../core/i18n";
 import { channelUrl, type KickRequest, type ToMain, type ToPage } from "../core/protocol";
 import { parseSettings, type Settings } from "../core/settings";
+import { TwitchAccount } from "./account";
+import { AccountPanel } from "./accountPanel";
+import { Composer } from "./composer";
 import { KickSession, type AskKick } from "./kickSession";
 import { buildRow } from "./rows";
 import { SettingsPanel } from "./settingsPanel";
@@ -39,6 +42,16 @@ const askKick: AskKick = (request: KickRequest) =>
     post("kick", { id, ...request });
   });
 
+const KEYCHAIN_TIMEOUT_MS = 5000;
+let accountRead: ((json: string) => void) | null = null;
+
+const readAccount = () =>
+  new Promise<string>((resolve, reject) => {
+    accountRead = resolve;
+    setTimeout(() => reject(new Error("no answer")), KEYCHAIN_TIMEOUT_MS);
+    post("readAccount", {});
+  });
+
 const MACOS_THEME_INTERVAL_MS = 5000;
 
 class App {
@@ -50,15 +63,33 @@ class App {
   private choosing = false;
   private readonly view: ChatView;
   private readonly panel: SettingsPanel;
+  private readonly account: TwitchAccount;
+  private readonly accountPanel: AccountPanel;
+  private readonly composer: Composer;
 
-  constructor(private readonly t: Translate, private settings: Settings) {
+  constructor(private readonly t: Translate, private settings: Settings, account: string) {
+    const openUrl = (url: string) => post("openUrl", { url });
+    this.account = new TwitchAccount(account, {
+      save: (json) => post("saveAccount", { json }),
+      read: readAccount,
+      openUrl,
+      onChange: ({ user }) => this.accountChanged(user),
+      onExpired: () => this.session?.notice(t("loginExpired")),
+    });
+    this.accountPanel = new AccountPanel(t, this.account, openUrl);
+    this.composer = new Composer(t, {
+      send: (text, replyTo) => void this.twitch?.send(text, replyTo),
+      emotes: () => this.session?.emotes.usable(this.account.user?.id ?? "") ?? new Map(),
+      chatters: () => this.chatters(),
+      onFocus: () => void this.twitch?.loadOwnEmotes(),
+    });
     this.view = new ChatView(
       byId("chat"),
       () => this.session?.store.messages.filter((message) => !this.session!.chat.isHidden(message)) ?? [],
-      (message) => buildRow(message, { settings: this.settings, theme: this.theme, t, ...this.stores() }),
+      (message) => buildRow(message, { settings: this.settings, theme: this.theme, t, ...this.rowContext() }),
       (following) => (byId("jump").hidden = following),
     );
-    this.panel = new SettingsPanel(byId("settings"), t, settings, (next) => this.changeSettings(next));
+    this.panel = new SettingsPanel(byId("settings"), t, settings, (next) => this.changeSettings(next), this.accountPanel.element);
 
     for (const element of document.querySelectorAll<HTMLElement>("[data-text]")) {
       element.textContent = t(element.dataset.text as TextKey);
@@ -68,13 +99,44 @@ class App {
       element.setAttribute("aria-label", element.title);
     }
     byId<HTMLInputElement>("input").placeholder = t("channelField");
+    byId<HTMLTextAreaElement>("message").placeholder = t("messageField");
     this.connectControls();
     this.applyLook();
     this.update();
   }
 
-  private stores() {
-    return { badges: this.session!.badges, paints: this.session!.paints };
+  private rowContext() {
+    const { badges, paints, chat } = this.session!;
+    return { badges, paints, isBlocked: (id: string) => chat.blocked.has(id), canReply: this.canWrite };
+  }
+
+  private get twitch(): TwitchSession | null {
+    return this.session instanceof TwitchSession ? this.session : null;
+  }
+
+  private get canWrite(): boolean {
+    return this.twitch !== null && this.account.user !== null;
+  }
+
+  /** People to mention; the channel's owner is always among them, as in Chatterino. */
+  private chatters() {
+    const people = this.session?.chat.recentChatters() ?? [];
+    const owner = this.channel?.name.toLowerCase();
+    return !owner || people.some(({ login }) => login === owner) ? people : [...people, { login: owner, name: this.channel!.name }];
+  }
+
+  private accountChanged(user: boolean): void {
+    this.accountPanel.update();
+    if (!user) return;
+    this.twitch?.accountChanged();
+    this.composer.clear();
+    this.view.reset();
+    this.update();
+  }
+
+  accountNotSaved(): void {
+    this.account.onlyInMemory = true;
+    this.session?.notice(this.t("accountNotSaved"));
   }
 
   private get theme(): "dark" | "light" {
@@ -114,7 +176,17 @@ class App {
       input.blur();
       this.openChannel(channel);
     };
+    byId("chat").addEventListener("contextmenu", (event) => {
+      const user = (event.target as Element).closest<HTMLElement>("[data-user]");
+      if (!user || !this.canWrite) return;
+      event.preventDefault();
+      const message = this.view.messageAt(user);
+      if (event.shiftKey && message?.id) this.composer.reply(message);
+      else this.composer.mention(user.dataset.user!);
+    });
     byId("chat").addEventListener("click", (event) => {
+      const button = (event.target as Element).closest(".replyButton");
+      if (button) return this.composer.reply(this.view.messageAt(button) ?? null);
       const url = (event.target as Element).closest<HTMLElement>("[data-url]")?.dataset.url;
       if (url && getSelection()?.isCollapsed !== false) post("openUrl", { url });
     });
@@ -160,8 +232,9 @@ class App {
       this.session?.close();
       const onChange = () => this.view.invalidate();
       this.session = !channel ? null : channel.platform === "twitch"
-        ? new TwitchSession(channel.name, this.settings, this.t, onChange)
+        ? new TwitchSession(channel.name, this.settings, this.t, onChange, this.account)
         : new KickSession(channel.name, this.settings, this.t, onChange, askKick);
+      this.composer.clear();
       this.view.toBottom();
       this.view.reset();
     }
@@ -180,18 +253,21 @@ class App {
     byId("empty").hidden = !showForm;
     byId("notice").textContent = this.choosing ? "" : t(this.playing ? "notDetected" : "waiting");
     byId("hint").hidden = this.settings.edgeHintSeen;
+    this.composer.show(this.canWrite);
     this.view.invalidate();
   }
 }
 
 let app: App | null = null;
-listen("init", ({ language, settings }) => {
+listen("init", ({ language, settings, account }) => {
   if (app) return;
   document.documentElement.lang = languageOf(language);
-  app = new App(translator(languageOf(language)), parseSettings(settings));
+  app = new App(translator(languageOf(language)), parseSettings(settings), account);
 });
 listen("playback", (state) => app?.playback(state));
 listen("kickAnswer", ({ id, json }) => kickRequests.get(id)?.(json));
+listen("account", ({ json }) => accountRead?.(json));
+listen("accountNotSaved", () => app?.accountNotSaved());
 listen("macosTheme", ({ dark }) => app?.macosTheme(dark));
 
 const reportVisible = () => {

@@ -1,6 +1,6 @@
 // Ported from Chatterino7 (providers/twitch/IrcMessageHandler.cpp, messages/MessageBuilder.cpp).
 // See THIRD_PARTY.md.
-import { parseBadgeTag, type TwitchBadgeRef } from "./badges";
+import { parseBadgeTag, type Badge, type TwitchBadgeRef } from "./badges";
 import { Chat } from "./chat";
 import { isHexColor, randomColor } from "./color";
 import { formatDuration } from "./i18n";
@@ -13,6 +13,7 @@ const ANONYMOUS_GIFTER = "274598607";
 /** Notices whose text from the user becomes a message of its own. */
 const TYPES_WITH_MESSAGE = new Set(["bitsbadgetier", "ritual", "announcement", "modiversary", "socialsharingbadge"]);
 const CHANNEL_AUTHORITY = new Set(["moderator", "vip", "lead_moderator"]);
+const FAST_SENDERS = new Set(["moderator", "lead_moderator", "vip", "broadcaster", "staff"]);
 const SHARED_BADGE = { srcset: [{ url: "shared.svg", density: 1 }], animated: false, width: 18, height: 18 };
 
 export function messageTime(message: IrcMessage): number {
@@ -22,6 +23,10 @@ export function messageTime(message: IrcMessage): number {
 /** Turns Twitch IRC messages into chat rows. */
 export class TwitchChat extends Chat<IrcMessage> {
   roomId = "";
+  /** The logged-in user moderates here or is a VIP, so Twitch lets them write faster. */
+  privileged = false;
+  /** Reply threads that the logged-in user takes part in, by the id of their first message. */
+  private readonly ownThreads = new Set<string>();
 
   idOf(message: IrcMessage): string {
     return message.tags.get("id") ?? "";
@@ -29,6 +34,10 @@ export class TwitchChat extends Chat<IrcMessage> {
 
   timeOf(message: IrcMessage): number {
     return messageTime(message);
+  }
+
+  override isOwn({ tags }: IrcMessage): boolean {
+    return this.self.id !== "" && tags.get("user-id") === this.self.id;
   }
 
   handle(message: IrcMessage, store: MessageStore, recent = false): void {
@@ -74,6 +83,7 @@ export class TwitchChat extends Chat<IrcMessage> {
     const replaced = this.ignores.replace(content, parseSpecials(tags, content, offset));
 
     const time = messageTime(irc);
+    const own = this.isOwn(irc);
     const message = newMessage({
       kind: content ? "chat" : "system",
       time, recent, login, color, action,
@@ -83,7 +93,7 @@ export class TwitchChat extends Chat<IrcMessage> {
       localizedName: sameName ? "" : displayName,
       disabled: tags.has("rm-deleted"),
       text: replaced.text,
-      source: { specials: replaced.specials, gigantify: tags.get("msg-id") === "gigantified-emote-message" },
+      source: { specials: replaced.specials, gigantify: tags.get("msg-id") === "gigantified-emote-message", bits: Number(tags.get("bits")) || 0 },
     });
 
     const events = new Set<EventHighlight>();
@@ -110,7 +120,11 @@ export class TwitchChat extends Chat<IrcMessage> {
         events.add("channelPoints");
       }
       message.reply = this.reply(tags, store);
-      message.badges = this.twitchBadges(irc);
+      message.source!.badges = this.badgeMaker(irc);
+      message.badges = message.source!.badges();
+      if (this.inOwnThread(tags, own) && !own) events.add("thread");
+      if (!this.blocked.has(message.userId)) this.rememberChatter(login, message.displayName);
+      if (own) this.privileged = this.authorBadges(irc).some(({ key }) => FAST_SENDERS.has(key));
       message.words = this.words(message);
     } else {
       message.words = message.header;
@@ -123,6 +137,7 @@ export class TwitchChat extends Chat<IrcMessage> {
       text: content, login, events,
       badges: this.authorBadges(irc),
       announcementColor: tags.get("msg-param-color"),
+      self: own,
     });
     store.add(message);
   }
@@ -145,9 +160,20 @@ export class TwitchChat extends Chat<IrcMessage> {
     return [...shared, ...own.filter((b) => !shared.some((s) => s.key === b.key && s.value === b.value))];
   }
 
-  private twitchBadges(irc: IrcMessage) {
-    const badges = this.badges.twitch(this.authorBadges(irc), parseBadgeTag(irc.tags.get("badge-info")));
-    return this.isShared(irc) ? [{ title: this.t("sharedMessage"), images: SHARED_BADGE }, ...badges] : badges;
+  /** Gives the badges as far as they have loaded; keeps only what it needs of the message. */
+  private badgeMaker(irc: IrcMessage): () => Badge[] {
+    const refs = this.authorBadges(irc);
+    const infos = parseBadgeTag(irc.tags.get("badge-info"));
+    const shared = this.isShared(irc) ? [{ title: this.t("sharedMessage"), images: SHARED_BADGE }] : [];
+    return () => [...shared, ...this.badges.twitch(refs, infos)];
+  }
+
+  /** Whether the message is in a thread that the user has written in or was answered in. */
+  private inOwnThread(tags: Map<string, string>, own: boolean): boolean {
+    const thread = tags.get("reply-thread-parent-msg-id") ?? tags.get("reply-parent-msg-id");
+    if (!thread || !this.self.id) return false;
+    if (own || tags.get("reply-parent-user-id") === this.self.id) this.ownThreads.add(thread);
+    return this.ownThreads.has(thread);
   }
 
   /** Length of the "@name " that Twitch puts before a reply; the reply line shows the name instead. */
@@ -162,11 +188,11 @@ export class TwitchChat extends Chat<IrcMessage> {
     if (!parentId) return undefined;
     const parent = store.find(parentId);
     if (parent) {
-      return { name: parent.localizedName || parent.displayName, color: parent.color, text: parent.text, action: parent.action };
+      return { userId: parent.userId, name: parent.localizedName || parent.displayName, color: parent.color, text: parent.text, action: parent.action };
     }
     const name = tags.get("reply-parent-display-name");
     const text = tags.get("reply-parent-msg-body");
-    return name && text !== undefined ? { name, text, action: false } : undefined;
+    return name && text !== undefined ? { userId: tags.get("reply-parent-user-id"), name, text, action: false } : undefined;
   }
 
   private noticeType({ tags }: IrcMessage): string {
@@ -248,6 +274,7 @@ export class TwitchChat extends Chat<IrcMessage> {
     ]);
     store.add(this.system(text, messageTime(irc), {
       recent,
+      userId: tags.get("user-id") ?? "",
       words: this.noticeWords(text, irc, displayName, login),
       highlight: this.highlight({ text: type === "subgift" ? "" : text, login, badges: this.authorBadges(irc), events }),
     }));

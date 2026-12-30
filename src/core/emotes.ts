@@ -1,4 +1,5 @@
 // Ported from Chatterino7 (providers/bttv, providers/ffz, providers/seventv). See THIRD_PARTY.md.
+import { CheerStore } from "./cheers";
 
 export type EmoteProvider = "Twitch" | "Kick" | "BetterTTV" | "FrankerFaceZ" | "7TV";
 export type EmoteScope = "Global" | "Channel" | "Shared" | "Personal" | "";
@@ -179,6 +180,9 @@ export const parseSeventvSet = (json: any, scope: EmoteScope): EmoteMap =>
 export class EmoteStore {
   global = { ffz: new Map() as EmoteMap, bttv: new Map() as EmoteMap, seventv: new Map() as EmoteMap };
   channel = { ffz: new Map() as EmoteMap, bttv: new Map() as EmoteMap, seventv: new Map() as EmoteMap };
+  /** Twitch emotes that the user may send. Only for completion: Twitch marks those in messages itself. */
+  native: EmoteMap = new Map();
+  readonly cheers = new CheerStore();
   /** Personal 7TV sets by set id, and the ids of the sets each user has. */
   readonly personalSets = new Map<string, EmoteMap>();
   readonly personalUsers = new Map<string, string[]>();
@@ -187,6 +191,19 @@ export class EmoteStore {
     this.channel = { ffz: new Map(), bttv: new Map(), seventv: new Map() };
     this.personalSets.clear();
     this.personalUsers.clear();
+  }
+
+  /** The emotes that the user can type; for equal names the first provider wins, as in `find`. */
+  usable(userId: string): EmoteMap {
+    const { channel, global } = this;
+    const personal = (this.personalUsers.get(userId) ?? []).flatMap((id) => this.personalSets.get(id) ?? []);
+    const all: EmoteMap = new Map();
+    for (const map of [
+      this.native, ...personal, channel.ffz, channel.bttv, channel.seventv, global.ffz, global.bttv, global.seventv,
+    ]) {
+      for (const [name, emote] of map) if (!all.has(name)) all.set(name, emote);
+    }
+    return all;
   }
 
   find(name: string, userId: string): Emote | undefined {

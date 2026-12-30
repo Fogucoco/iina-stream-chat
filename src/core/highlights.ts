@@ -6,6 +6,8 @@ const EVENT_COLORS: Record<EventHighlight, string> = {
   firstMessage: "rgba(72, 127, 63, 0.235)",
   watchStreak: "rgba(0, 130, 255, 0.275)",
   subscription: "rgba(196, 102, 255, 0.392)",
+  username: "rgba(127, 63, 73, 0.498)",
+  thread: "rgba(143, 48, 24, 0.235)",
   announcement: "rgba(255, 102, 237, 0.392)",
   channelPoints: "rgba(28, 126, 141, 0.235)",
   notification: "rgba(196, 102, 255, 0.392)",
@@ -24,6 +26,8 @@ export interface HighlightInput {
   badges: TwitchBadgeRef[];
   events: ReadonlySet<EventHighlight>;
   announcementColor?: string;
+  /** The logged-in user wrote it; words do not highlight one's own messages. */
+  self?: boolean;
 }
 
 export type Highlighter = (input: HighlightInput) => string | undefined;
@@ -64,19 +68,21 @@ function badgeMatches(rule: string, badge: TwitchBadgeRef): boolean {
 const withAlpha = (hex: string) => (/^#[0-9a-f]{6}$/i.test(hex) ? `${hex}7f` : "#7f3f497f");
 
 /** Returns a function that gives a message's highlight color; the first matching rule wins. */
-export function makeHighlighter(settings: Settings): Highlighter {
+export function makeHighlighter(settings: Settings, ownLogin = ""): Highlighter {
+  const ownName = compileRule({ pattern: ownLogin, regex: false, caseSensitive: false }, true);
   const phrases = settings.highlightPhrases.flatMap((rule) => {
     const regex = compileRule(rule, true);
     return regex ? [{ regex, color: withAlpha(rule.color) }] : [];
   });
 
-  return ({ text, login, badges, events, announcementColor }) => {
+  return ({ text, login, badges, events, announcementColor, self }) => {
+    const named = !self && text !== "" && ownName?.test(text);
     for (const event of EVENT_HIGHLIGHTS) {
-      if (!settings.eventHighlights[event] || !events.has(event)) continue;
+      if (!settings.eventHighlights[event] || !(event === "username" ? named : events.has(event))) continue;
       const special = event === "announcement" ? ANNOUNCEMENT_COLORS[announcementColor?.toUpperCase() ?? ""] : undefined;
       return special ?? EVENT_COLORS[event];
     }
-    const phrase = text && phrases.find(({ regex }) => regex.test(text));
+    const phrase = text && !self && phrases.find(({ regex }) => regex.test(text));
     if (phrase) return phrase.color;
     const user = settings.highlightUsers.find(({ name }) => name && name.toLowerCase() === login.toLowerCase());
     if (user) return withAlpha(user.color);

@@ -1,4 +1,5 @@
 // Ported from Chatterino7 (messages/MessageBuilder.cpp, providers/twitch/TwitchIrc.cpp). See THIRD_PARTY.md.
+import type { Cheer } from "./cheers";
 import type { Emote } from "./emotes";
 import { parseLink } from "./links";
 
@@ -18,6 +19,8 @@ export type Word = { /** No space before this word. */ glued?: boolean } & (
   /** The first emote is the base, the others are zero-width emotes on top of it. */
   | { type: "emote"; emotes: Emote[]; big?: boolean }
   | { type: "emoji"; text: string }
+  /** The number of Bits after a Cheer emote. */
+  | { type: "bits"; text: string; color: string }
   | { type: "gif"; id: string; text: string }
 );
 
@@ -27,6 +30,9 @@ export interface WordContext {
   userColor(login: string): string | undefined;
   /** Twitch's "gigantify" power-up enlarges the last native emote. */
   gigantify: boolean;
+  /** Bits that the message really paid; only they turn into Cheer emotes. */
+  bits?: number;
+  findCheer?(word: string): Cheer | undefined;
 }
 
 const MENTION = /^@([\p{L}\p{N}_]+)([.,!?;:]*)$/u;
@@ -99,7 +105,19 @@ export function buildWords(text: string, specials: Special[], context: WordConte
     else push({ type: "emote", emotes: [emote], ...(big && { big }) }, position);
   };
 
+  let bitsLeft = context.bits ?? 0;
+  const pushCheer = (word: string, position: number): boolean => {
+    const typed = bitsLeft > 0 ? context.findCheer?.(word) : undefined;
+    const cheer = typed && typed.bits > bitsLeft ? context.findCheer?.(typed.prefix + bitsLeft) : typed;
+    if (!cheer) return false;
+    bitsLeft -= cheer.bits;
+    push({ type: "emote", emotes: [cheer.emote] }, position);
+    words.push({ type: "bits", text: String(cheer.bits), color: cheer.color, glued: true });
+    return true;
+  };
+
   const pushWord = (word: string, position: number) => {
+    if (pushCheer(word, position)) return;
     const emote = context.findEmote(word);
     if (emote) return pushEmote(emote, position);
 

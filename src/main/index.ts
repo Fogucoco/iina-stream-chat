@@ -25,6 +25,9 @@ const listen = <K extends keyof ToMain>(name: K, callback: (data: ToMain[K]) => 
 
 const savedSettings = () => String(preferences.get("settings") ?? "{}");
 
+/** The Twitch login is kept only in the macOS Keychain, never in the plugin's preferences. */
+const savedAccount = () => utils.keychainRead("twitch", "account") || "{}";
+
 function playback(): ToPage["playback"] {
   const path = mpv.getString("path");
   return { playing: Boolean(path), channel: channelFromPlayback(path, mpv.getString("script-opts")) };
@@ -91,7 +94,7 @@ function setUpSidebar(): void {
   sidebar.loadFile("sidebar.html");
   listen("ready", () => {
     pageReady = true;
-    post("init", { language, settings: savedSettings() });
+    post("init", { language, settings: savedSettings(), account: savedAccount() });
     sendPlayback();
   });
   listen("visible", (data) => (visible = data.visible));
@@ -99,6 +102,10 @@ function setUpSidebar(): void {
     if (/^https?:\/\//i.test(url)) utils.open(url);
   });
   listen("askMacosTheme", askMacosTheme);
+  listen("saveAccount", ({ json }) => {
+    if (!utils.keychainWrite("twitch", "account", json)) post("accountNotSaved", {});
+  });
+  listen("readAccount", () => post("account", { json: savedAccount() }));
   listen("kick", (request) => {
     askKick(request).then(
       (response) => post("kickAnswer", { id: request.id, json: response.data }),

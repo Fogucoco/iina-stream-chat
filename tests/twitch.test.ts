@@ -181,3 +181,68 @@ describe("ignored words in chat", () => {
     expect(store.messages[0]!.words).toMatchObject([{ type: "text", text: "nicer" }, { type: "emote" }]);
   });
 });
+
+describe("with a login", () => {
+  const cheers = {
+    data: [{
+      prefix: "Cheer",
+      tiers: [[1, "#979797"], [100, "#9c3ee8"]].map(([bits, color]) => ({
+        id: String(bits), min_bits: bits, color,
+        images: { dark: { animated: { 1: `https://x/${bits}.gif` }, static: { 1: `https://x/${bits}.png` } } },
+      })),
+    }],
+  };
+
+  it("turns paid Bits into Cheer emotes", () => {
+    const { store, emotes, say } = setUp();
+    emotes.cheers.load(cheers);
+    say(chatLine("a", "cheer150 nice Cheer5 Cheer1", ";bits=155"));
+    expect(wordTypes(store.messages[0]!)).toEqual(["emote", "bits", "text", "emote", "bits", "text"]);
+    expect(store.messages[0]!.words[1]).toMatchObject({ text: "150", color: "#9c3ee8" });
+    say(chatLine("a", "Cheer100"));
+    expect(wordTypes(store.messages[1]!)).toEqual(["text"]);
+  });
+
+  it("shows channel badges, also on messages from before they loaded", () => {
+    const { store, badges, chat, say } = setUp();
+    say(chatLine("a", "hi", ";badges=subscriber/12;badge-info=subscriber/14"));
+    const url = "https://static-cdn.jtvnw.net/badges/v1/x/1";
+    badges.loadTwitch("channel", { data: [{ set_id: "subscriber", versions: [{ id: "12", title: "1-Year Subscriber", image_url_1x: url }] }] });
+    chat.rebuildWords(store.messages[0]!);
+    expect(store.messages[0]!.badges).toMatchObject([{ title: "1-Year Subscriber (14 months)", images: { srcset: [{ url }] } }]);
+  });
+
+  it("hides blocked users, also in older messages", () => {
+    const { store, chat, say } = setUp();
+    say(chatLine("a", "hi"));
+    expect(chat.isHidden(store.messages[0]!)).toBe(false);
+    chat.blocked = new Set(["1"]);
+    expect(chat.isHidden(store.messages[0]!)).toBe(true);
+  });
+
+  it("highlights the user's name and threads, but not their own messages", () => {
+    const { store, chat, say } = setUp({ highlightPhrases: [{ pattern: "hello", regex: false, caseSensitive: false, color: "#112233" }] });
+    chat.setSelf({ id: "9", login: "me" });
+    const own = (text: string, tags = "") => chatLine("me", text, tags).replace("user-id=1", "user-id=9");
+    const thread = ";reply-parent-msg-id=x;reply-thread-parent-msg-id=x;reply-parent-user-id=";
+    say(chatLine("a", "@Me look"));
+    say(chatLine("a", "message"));
+    say(own("hello me"));
+    say(chatLine("a", "one", `${thread}5`));
+    say(own("two", `${thread}5`));
+    say(chatLine("a", "three", `${thread}5`));
+    expect(store.messages.map((m) => m.highlight)).toEqual([
+      "rgba(127, 63, 73, 0.498)", undefined, undefined, undefined, undefined, "rgba(143, 48, 24, 0.235)",
+    ]);
+    expect(chat.recentChatters().map(({ login }) => login)).toEqual(["a", "me"]);
+  });
+
+  it("knows from the user's own messages whether they moderate", () => {
+    const { chat, say } = setUp();
+    chat.setSelf({ id: "9", login: "me" });
+    say(chatLine("a", "hi", ";badges=moderator/1"));
+    expect(chat.privileged).toBe(false);
+    say(chatLine("me", "hi", ";badges=moderator/1").replace("user-id=1", "user-id=9"));
+    expect(chat.privileged).toBe(true);
+  });
+});

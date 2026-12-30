@@ -32,7 +32,7 @@ export function parseBadgeTag(tag: string | undefined): TwitchBadgeRef[] {
 
 function globalTwitchBadge(key: string, value: string): Badge | null {
   const versions = TWITCH[key];
-  // Channel art for subscriber badges needs a Twitch login, so show the generic star.
+  // The channel's own subscriber badges need a Twitch login; without one, show the generic star.
   const version = versions?.[value] ?? (SUBSCRIPTION.has(key) ? versions?.["0"] : undefined);
   if (!version) return null;
   const [title, path] = version as [string, string];
@@ -46,6 +46,8 @@ function globalTwitchBadge(key: string, value: string): Badge | null {
 }
 
 export class BadgeStore {
+  private twitchChannel = new Map<string, Badge>();
+  private twitchGlobal = new Map<string, Badge>();
   private users = {
     chatterino: new Map<string, Badge>(),
     ffz: new Map<string, Badge[]>(),
@@ -65,6 +67,20 @@ export class BadgeStore {
 
   linkAccounts(kickId: string, twitchId: string): void {
     this.twitchIds.set(kickId, twitchId);
+  }
+
+  /** Reads Twitch's "Get Channel Chat Badges" or "Get Global Chat Badges"; null removes them. */
+  loadTwitch(scope: "channel" | "global", json: any): void {
+    const badges = new Map<string, Badge>();
+    for (const set of json?.data ?? []) {
+      for (const version of set?.versions ?? []) {
+        const srcset = [1, 2, 4].map((density) => ({ url: String(version[`image_url_${density}x`]), density }))
+          .filter(({ url }) => url.startsWith("https://"));
+        if (srcset.length) badges.set(`${set.set_id}/${version.id}`, { title: String(version.title ?? ""), images: badgeImages(srcset) });
+      }
+    }
+    if (scope === "channel") this.twitchChannel = badges;
+    else this.twitchGlobal = badges;
   }
 
   loadChatterino(json: any): void {
@@ -153,7 +169,8 @@ export class BadgeStore {
     return badges.flatMap(({ key, value }) => {
       if (key === "moderator" && this.customMod) return [this.customMod];
       if (key === "vip" && this.customVip) return [this.customVip];
-      const badge = globalTwitchBadge(key, value);
+      const id = `${key}/${value}`;
+      const badge = this.twitchChannel.get(id) ?? this.twitchGlobal.get(id) ?? globalTwitchBadge(key, value);
       if (!badge) return [];
       const info = infos.find((item) => item.key === key)?.value;
       if (key === "bits") return [{ ...badge, title: `Twitch cheer ${value}` }];

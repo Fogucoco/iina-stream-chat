@@ -64,6 +64,12 @@ export class ChatView {
     this.invalidate();
   }
 
+  /** The message whose row contains this element. */
+  messageAt(element: Element): Message | undefined {
+    const row = element.closest(".row");
+    return row ? this.byElement.get(row) : undefined;
+  }
+
   toBottom(): void {
     this.setFollowing(true);
     this.invalidate();

@@ -50,6 +50,8 @@ export class SettingsPanel {
     private readonly t: Translate,
     private settings: Settings,
     private readonly onChange: Change,
+    /** Shown first; it draws itself. */
+    private readonly account: HTMLElement,
   ) {}
 
   /** Draws the panel; called each time it opens. */
@@ -59,6 +61,7 @@ export class SettingsPanel {
     const section = (title: TextKey, ...rows: Node[]) => make("section", {}, make("h2", { textContent: t(title) }), ...rows);
 
     this.root.replaceChildren(
+      this.account,
       section("appearance",
         this.select("look", "look", [["chatterino", "Chatterino"], ["twitch", "Twitch"]]),
         this.select("theme", "theme", [

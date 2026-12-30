@@ -2,12 +2,22 @@
 
 An [IINA](https://iina.io) plugin that shows live Twitch and Kick chat in IINA's sidebar, beside the video.
 
-**Status:** Twitch and Kick chats work read-only, without a login: history, Twitch, 7TV, BetterTTV and FrankerFaceZ emotes, badges, deletions, highlights and ignored words. Sending messages is not built yet.
+**Status:** Twitch and Kick chats can be read without a login: history, Twitch, 7TV, BetterTTV and FrankerFaceZ emotes, badges, deletions, highlights and ignored words. With a Twitch login you can also write in Twitch chats, and get your Twitch block list, channel badges and Cheer emotes. Writing in Kick chats is not built yet.
 
 ## Requirements
 
 - IINA 1.5.0 or later
 - "Edge-to-Edge Video" turned off in IINA, otherwise the sidebar covers the video
+
+## Twitch login
+
+Open the plugin's settings, choose "Log in with Twitch" and confirm the code in the browser. The plugin asks only for permission to send messages, to read your block list and to read your emotes. The login is stored in the macOS Keychain. Twitch ends it after 30 days without use.
+
+In the message field:
+
+- Return sends, Control-Return sends and keeps the text, Up and Down browse earlier messages.
+- Tab completes emotes and names; `:` and `@` open a list.
+- To reply, use the button that appears over a message. Right-click a name to mention that person.
 
 ## Development
 

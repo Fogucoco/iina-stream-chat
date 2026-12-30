@@ -2,7 +2,11 @@ import type { ChannelRef } from "./channel";
 
 /** Messages from IINA's main script to the page. They travel through `pack`. */
 export interface ToPage {
-  init: { language: string; settings: string };
+  /** `account` is what the Keychain holds, or "{}". */
+  init: { language: string; settings: string; account: string };
+  /** The answer to `readAccount`. */
+  account: { json: string };
+  accountNotSaved: Record<string, never>;
   playback: { playing: boolean; channel: ChannelRef | null };
   macosTheme: { dark: boolean };
   /** The answer to `kick`, or null if the request failed. */
@@ -15,6 +19,8 @@ export interface ToMain {
   visible: { visible: boolean };
   openUrl: { url: string };
   settings: { json: string };
+  saveAccount: { json: string };
+  readAccount: Record<string, never>;
   /** Asks for `macosTheme`. */
   askMacosTheme: Record<string, never>;
   /** Kick does not let the page make these requests, so the main script does. */

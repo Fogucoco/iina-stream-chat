@@ -89,7 +89,8 @@ export abstract class Session<Event> implements LiveEvents {
 
   /** Takes a live event; with a chat delay it waits its turn. */
   protected receive(event: Event): void {
-    if (this.settings.delaySeconds > 0) this.queue.push({ time: Date.now(), event, recent: false });
+    // The user's own messages do not wait: they would look lost.
+    if (this.settings.delaySeconds > 0 && !this.chat.isOwn(event)) this.queue.push({ time: Date.now(), event, recent: false });
     else this.show(event, false);
   }
 
@@ -117,7 +118,7 @@ export abstract class Session<Event> implements LiveEvents {
     return this.chat.system(new Date(time).toLocaleDateString(undefined, { dateStyle: "full" }), midnight, { recent });
   }
 
-  protected notice(text: string): void {
+  notice(text: string): void {
     this.store.add(this.chat.system(text));
   }
 
@@ -219,7 +220,7 @@ export abstract class Session<Event> implements LiveEvents {
   }
 
   /** Redraws messages with newly loaded emotes and badges, once for loads that finish together. */
-  private refreshSoon(): void {
+  protected refreshSoon(): void {
     clearTimeout(this.refreshTimer);
     this.refreshTimer = window.setTimeout(() => {
       this.store.update((m) => m.kind === "chat", (m) => this.chat.rebuildWords(m));

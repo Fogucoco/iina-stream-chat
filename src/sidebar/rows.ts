@@ -22,6 +22,9 @@ export interface RowContext {
   t: Translate;
   badges: BadgeStore;
   paints: PaintStore;
+  /** The logged-in user has blocked this user. */
+  isBlocked?(userId: string): boolean;
+  canReply?: boolean;
 }
 
 function span(className: string, text = ""): HTMLSpanElement {
@@ -100,6 +103,7 @@ function wordElement(word: Word, context: RowContext): Node {
       return document.createTextNode(word.text);
     case "mention": {
       const element = span("mention", word.text);
+      element.dataset.user = word.login;
       if (word.color) element.style.color = readableColor(word.color, theme);
       return element;
     }
@@ -107,6 +111,11 @@ function wordElement(word: Word, context: RowContext): Node {
       // No href: the page itself must never navigate. Clicks open the system browser.
       const element = span("link", word.text);
       element.dataset.url = element.title = word.url;
+      return element;
+    }
+    case "bits": {
+      const element = span("bits", word.text);
+      if (word.color) element.style.color = readableColor(word.color, theme);
       return element;
     }
     case "emoji":
@@ -144,6 +153,7 @@ function nameElement(message: Message, context: RowContext): HTMLElement {
   const { theme, paints } = context;
   const text = message.localizedName ? `${message.displayName}(${message.localizedName})` : message.displayName;
   const name = span("name", text);
+  name.dataset.user = message.displayName;
   const color = message.color && readableColor(message.color, theme);
   if (color) name.style.color = color;
   const paint = paints.find(message.login);
@@ -169,13 +179,18 @@ export function buildRow(message: Message, context: RowContext): HTMLElement {
   if (message.recent) row.classList.add("recent");
 
   if (message.reply) {
-    const { name, color, text, action } = message.reply;
+    const { userId, name, color, text, action } = message.reply;
     const line = document.createElement("div");
     line.className = "reply";
-    const author = span("mention", `@${name}${action ? "" : ":"}`);
-    if (color) author.style.color = readableColor(color, theme);
-    line.append(`↱ ${t("replyingTo")} `, author, " ", span("quote", text));
-    line.title = text;
+    line.append(`↱ ${t("replyingTo")} `);
+    if (userId && context.isBlocked?.(userId)) {
+      line.append(t("blockedUser"));
+    } else {
+      const author = span("mention", `@${name}${action ? "" : ":"}`);
+      if (color) author.style.color = readableColor(color, theme);
+      line.append(author, " ", span("quote", text));
+      line.title = text;
+    }
     row.append(line);
   }
   if (message.header.length) {
@@ -197,5 +212,13 @@ export function buildRow(message: Message, context: RowContext): HTMLElement {
   }
   appendWords(body, message.words, context);
   row.append(body);
+  if (context.canReply && message.kind === "chat" && message.id && !message.disabled) {
+    const reply = document.createElement("button");
+    reply.type = "button";
+    reply.className = "replyButton";
+    reply.title = t("reply");
+    reply.textContent = "↰";
+    row.append(reply);
+  }
   return row;
 }

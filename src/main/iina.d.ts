@@ -29,6 +29,10 @@ declare const iina: {
     sync(): void;
   };
   utils: {
+    /** Gives false if there is no such item. */
+    keychainRead(service: string, name: string): string | false;
+    /** Cannot store an empty string over an existing item: it keeps the old one. */
+    keychainWrite(service: string, name: string, password: string): boolean;
     open(url: string): boolean;
     preferredLocalizations(): string[];
   };

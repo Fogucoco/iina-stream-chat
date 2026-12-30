@@ -3,6 +3,7 @@ import type { Badge } from "./badges";
 import type { Special, Word } from "./words";
 
 export interface Reply {
+  userId?: string;
   name: string;
   color?: string;
   text: string;
@@ -31,8 +32,8 @@ export interface Message {
   reply?: Reply;
   text: string;
   words: Word[];
-  /** Input for building `words` again when more emotes have loaded. */
-  source?: { specials: Special[]; gigantify: boolean };
+  /** Input for building `words` and `badges` again when more emotes and badges have loaded. */
+  source?: { specials: Special[]; gigantify: boolean; bits?: number; badges?: () => Badge[] };
   highlight?: string;
   /** Deleted, or its author was timed out or banned. */
   disabled: boolean;
