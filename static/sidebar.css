@@ -240,8 +240,14 @@ button:hover { border-color: var(--muted); }
 
 /* The theme page: the preview stays in place while the controls scroll. */
 #settings.themes { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
-.themeBar { display: flex; gap: 8px; padding: 8px; border-bottom: 1px solid var(--border); }
-.themeBar select { flex: 1; min-width: 0; }
+.themeBar { display: flex; align-items: center; gap: 8px; padding: 8px; border-bottom: 1px solid var(--border); }
+.themeName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.themeBar .themeName { font-weight: 600; }
+.modes, .range { display: flex; align-items: center; gap: 12px; }
+.range { gap: 8px; }
+.range input[type="range"] { width: 110px; padding: 0; }
+.themeControls > section > .field > select { flex: 1; min-width: 0; max-width: none; }
+.themeControls button:disabled { opacity: 0.5; }
 .preview {
   flex: 1 1 50%;
   min-height: 0;

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, parseSettings } from "../src/core/settings";
 import {
-  BUILT_IN_THEMES, contrast, copyTheme, exportTheme, findTheme, importTheme, modeOf, parseColor, parseTheme, resolveColors,
-  themeStyle, withColor,
+  BUILT_IN_THEMES, contrast, copyTheme, exportTheme, findTheme, modeOf, newTheme, parseColor, parseTheme, readTheme, resolveColors,
+  themesFor, withColor,
 } from "../src/core/themes";
 
 const twitch = findTheme("twitch-dark", [])!;
@@ -32,13 +32,13 @@ describe("themes", () => {
   it("exports and imports a theme under a free name and a new id", () => {
     const copy = copyTheme(twitch, []);
     expect(copy.name).toBe("Twitch 2");
-    const imported = importTheme(exportTheme(copy), [copy])!;
+    const imported = copyTheme(readTheme(exportTheme(copy))!, [copy]);
     expect(imported).toEqual({ ...copy, id: imported.id, name: "Twitch 3" });
     expect(imported.id).not.toBe(copy.id);
   });
 
   it("rejects what is not a theme and repairs bad values", () => {
-    for (const text of ["", "oops", "null", "[]", '{"colors":{"background":"red"}}']) expect(importTheme(text, [])).toBeNull();
+    for (const text of ["", "oops", "null", "[]", '{"colors":{"background":"red"}}']) expect(readTheme(text)).toBeNull();
     const colors = { background: "#000", text: "FFFFFF", accent: "#123456", link: "url(https://example.com)" };
     const theme = parseTheme({ name: 5, colors, layout: { font: "constructor", spacing: 999, lineHeight: "2", hover: false } })!;
     expect(theme.colors).toEqual({ background: "#000000", text: "#ffffff", accent: "#123456" });
@@ -55,8 +55,17 @@ describe("themes", () => {
     expect(parseSettings(JSON.stringify(saved))).toEqual(saved);
   });
 
-  it("keeps the text sizes of twitch.tv and kick.com at the default font size", () => {
-    expect(themeStyle(twitch, 16)["--chat-size"]).toBe("13px");
-    expect(themeStyle(findTheme("kick-dark", [])!, 16)["--chat-size"]).toBe("14px");
+  it("offers a theme only for its modes, but never hides the chosen one", () => {
+    const names = (chosen: string, modes: ("dark" | "light")[]) =>
+      themesFor("light", [{ ...newTheme("Mine", "dark", []), id: "custom-1", modes }], chosen).map(({ name }) => name);
+    expect(names("twitch-light", ["dark"])).toEqual(["Twitch", "Kick", "Chatterino"]);
+    expect(names("twitch-light", ["dark", "light"])).toContain("Mine");
+    expect(names("custom-1", [])).toContain("Mine");
+  });
+
+  it("makes new themes from basic colors, leaving the rest automatic", () => {
+    const theme = newTheme("Mine", "light", []);
+    expect(Object.keys(theme.colors)).toEqual(["background", "text", "accent"]);
+    expect([modeOf(theme), theme.modes, newTheme("Mine", "dark", [theme]).name]).toEqual(["light", ["light"], "Mine 2"]);
   });
 });

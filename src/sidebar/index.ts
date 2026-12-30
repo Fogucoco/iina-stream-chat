@@ -110,9 +110,10 @@ class App {
       (following) => (byId("jump").hidden = following),
     );
     this.panel = new SettingsPanel(byId("settings"), t, settings, (next) => this.changeSettings(next), this.accountPanel.element,
-      () => this.themePanel.open(this.theme.id));
+      () => this.themePanel.open());
     this.themePanel = new ThemePanel(byId("settings"), t, {
       settings: () => this.settings,
+      mode: () => this.mode,
       change: (next) => this.changeSettings(next),
       close: () => this.showSettings(true),
       saveFile: (name, json) => post("saveTheme", { name, json }),
@@ -274,7 +275,7 @@ class App {
   }
 
   private applyLook(): void {
-    applyTheme(document.documentElement, this.theme, this.settings.fontSize);
+    applyTheme(document.documentElement, this.theme, this.settings.chatFontSize);
     this.view.reset();
     this.askMacosTheme();
   }

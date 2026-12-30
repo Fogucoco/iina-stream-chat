@@ -25,11 +25,3 @@ export function confirmButton(label: string, question: string, act: () => void):
   };
   return button;
 }
-
-/** A theme list with the dark and the light ones apart. */
-export function groupedSelect(groups: [label: string, options: [id: string, text: string][]][], value: string): HTMLSelectElement {
-  const select = make("select", {}, ...groups.filter(([, options]) => options.length).map(([label, options]) =>
-    make("optgroup", { label }, ...options.map(([id, text]) => make("option", { value: id, textContent: text })))));
-  select.value = value;
-  return select;
-}

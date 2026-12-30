@@ -78,8 +78,8 @@ describe("settings", () => {
     expect(parseSettings("{}")).toEqual(DEFAULT_SETTINGS);
     expect(parseSettings("oops")).toEqual(DEFAULT_SETTINGS);
     expect(parseSettings("null")).toEqual(DEFAULT_SETTINGS);
-    expect(parseSettings('{"fontSize":"big","theme":"pink","delaySeconds":-5,"messageLimit":99999}'))
-      .toMatchObject({ fontSize: 16, theme: "iina", delaySeconds: 0, messageLimit: 1000 });
+    expect(parseSettings('{"chatFontSize":"big","theme":"pink","delaySeconds":-5,"messageLimit":99999}'))
+      .toMatchObject({ chatFontSize: 13, theme: "iina", delaySeconds: 0, messageLimit: 1000 });
   });
 
   it("moves the old \"system\" theme to IINA's, which is what it did", () => {
@@ -93,8 +93,14 @@ describe("settings", () => {
     expect(parseSettings('{"darkTheme":"custom-gone","themes":[{"name":"broken"}, null]}')).toEqual(DEFAULT_SETTINGS);
   });
 
+  it("keeps the size that the text had when themes still scaled it", () => {
+    expect(parseSettings('{"fontSize":16}').chatFontSize).toBe(13);
+    expect(parseSettings('{"fontSize":16,"look":"chatterino"}').chatFontSize).toBe(16);
+    expect(parseSettings('{"fontSize":16,"chatFontSize":20}').chatFontSize).toBe(20);
+  });
+
   it("keeps saved values", () => {
-    const saved = { ...DEFAULT_SETTINGS, fontSize: 20, ignorePhrases: [{ ...rule, pattern: "x", block: true, replacement: "" }] };
+    const saved = { ...DEFAULT_SETTINGS, chatFontSize: 20, ignorePhrases: [{ ...rule, pattern: "x", block: true, replacement: "" }] };
     expect(parseSettings(JSON.stringify(saved))).toEqual(saved);
   });
 });

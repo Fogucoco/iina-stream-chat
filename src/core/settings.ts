@@ -46,7 +46,8 @@ export interface Settings {
   lightTheme: string;
   /** Made or imported by the user. */
   themes: Theme[];
-  fontSize: number;
+  /** Pixels, the same in every theme. */
+  chatFontSize: number;
   timestampFormat: string;
   emotes: boolean;
   animateEmotes: boolean;
@@ -72,7 +73,7 @@ export const DEFAULT_SETTINGS: Settings = {
   darkTheme: DEFAULT_THEMES.dark,
   lightTheme: DEFAULT_THEMES.light,
   themes: [],
-  fontSize: 16,
+  chatFontSize: 13,
   timestampFormat: "h:mm",
   emotes: true,
   animateEmotes: true,
@@ -96,7 +97,7 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 export const LIMITS = {
-  fontSize: [8, 40],
+  chatFontSize: [8, 40],
   historyLimit: [0, 800],
   messageLimit: [100, 1000],
   delaySeconds: [0, 600],
@@ -135,6 +136,11 @@ export function parseSettings(json: unknown): Settings {
   settings.highlightUsers = readList(saved?.highlightUsers, { name: "", color: HIGHLIGHT_COLOR });
   settings.highlightBadges = readList(saved?.highlightBadges, { badge: "", color: HIGHLIGHT_COLOR });
   settings.ignorePhrases = readList(saved?.ignorePhrases, { ...rule, block: false, replacement: "***" });
+  // Earlier versions saved a size that each theme scaled.
+  if (typeof saved?.fontSize === "number" && saved.chatFontSize === undefined) {
+    const chatterino = saved.look === "chatterino" || /^chatterino/.test(saved.darkTheme ?? "");
+    settings.chatFontSize = chatterino ? saved.fontSize : saved.fontSize * 0.8125;
+  }
   for (const key of Object.keys(LIMITS) as (keyof typeof LIMITS)[]) settings[key] = clampSetting(key, settings[key]);
   settings.themes = Array.isArray(saved?.themes) ? saved.themes.map(parseTheme).filter((theme: Theme | null) => theme !== null) : [];
   // Earlier versions saved a "look" for both modes.

@@ -4,8 +4,8 @@ import {
   clampSetting, DEFAULT_SETTINGS, EVENT_HIGHLIGHTS, HIGHLIGHT_COLOR, LIMITS, TIMESTAMP_FORMATS,
   type PhraseRule, type Settings,
 } from "../core/settings";
-import { confirmButton, groupedSelect, make } from "./dom";
-import { themeGroups } from "./themePanel";
+import { themesFor, type Mode } from "../core/themes";
+import { confirmButton, make } from "./dom";
 
 type Change = (settings: Settings) => void;
 
@@ -56,7 +56,7 @@ export class SettingsPanel {
       this.account,
       section("appearance",
         ...this.themes(),
-        this.number("fontSize", "fontSize"),
+        this.number("fontSize", "chatFontSize"),
         this.select("timestamps", "timestampFormat", TIMESTAMP_FORMATS.map((format) => [format, format || t("off")])),
         this.checkbox("emotes", "emotes"),
         this.checkbox("animateEmotes", "animateEmotes"),
@@ -113,13 +113,12 @@ export class SettingsPanel {
 
   private themes(): HTMLElement[] {
     const { t } = this;
-    const theme = (label: TextKey, key: "darkTheme" | "lightTheme") => {
-      const select = groupedSelect(themeGroups(this.settings.themes, t), this.settings[key]);
-      select.onchange = () => this.set(key, select.value);
-      return make("label", { className: "field" }, t(label), select);
+    const theme = (mode: Mode, key: "darkTheme" | "lightTheme") => {
+      const options = themesFor(mode, this.settings.themes, this.settings[key]).map(({ id, name }): [string, string] => [id, name]);
+      return make("label", { className: "field" }, t(key), this.dropdown(options, this.settings[key], (id) => this.set(key, id)));
     };
-    const dark = theme("darkTheme", "darkTheme");
-    const light = theme("lightTheme", "lightTheme");
+    const dark = theme("dark", "darkTheme");
+    const light = theme("light", "lightTheme");
     const mode = this.select("mode", "theme", [
       ["iina", t("themeIina")], ["macos", t("themeMacos")], ["dark", t("themeDark")], ["light", t("themeLight")],
     ]);

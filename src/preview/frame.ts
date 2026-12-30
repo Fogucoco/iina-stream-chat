@@ -7,5 +7,5 @@ import { applyTheme } from "../sidebar/themePanel";
 const theme = findTheme(new URLSearchParams(location.search).get("theme") ?? "", []) ?? BUILT_IN_THEMES[0]!;
 const t = translator(languageOf(navigator.language));
 const preview = document.querySelector<HTMLElement>(".preview")!;
-applyTheme(preview, theme, DEFAULT_SETTINGS.fontSize);
+applyTheme(preview, theme, DEFAULT_SETTINGS.chatFontSize);
 preview.append(...demoFrame(demoRows(DEFAULT_SETTINGS, modeOf(theme), t), t));

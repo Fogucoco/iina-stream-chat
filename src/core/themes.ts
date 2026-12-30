@@ -19,8 +19,6 @@ export type Font = keyof typeof FONTS;
 
 export interface ThemeLayout {
   font: Font;
-  /** Percent of the font size in the settings. */
-  textSize: number;
   lineHeight: number;
   /** Pixels above and below each message. */
   spacing: number;
@@ -40,31 +38,34 @@ export interface Theme {
   name: string;
   colors: ThemeColors;
   layout: ThemeLayout;
+  /** The modes whose theme list in the settings offers it. */
+  modes: Mode[];
 }
 
-export type Mode = "dark" | "light";
+export const MODES = ["dark", "light"] as const;
+export type Mode = (typeof MODES)[number];
 
-export const LAYOUT_LIMITS = { textSize: [50, 200], lineHeight: [1, 2.5], spacing: [0, 20] } as const;
+export const LAYOUT_LIMITS = { lineHeight: [1, 2.5], spacing: [0, 20] } as const;
 
 const NAME_LENGTH = 40;
 
 const LAYOUTS = {
   twitch: {
-    font: "inter", textSize: 81.25, lineHeight: 1.54, spacing: 5, inset: true, bar: true, hover: true,
+    font: "inter", lineHeight: 1.54, spacing: 5, inset: true, bar: true, hover: true,
     smallTime: false, dimHistory: false, separators: false, alternate: false,
   },
   kick: {
-    font: "inter", textSize: 87.5, lineHeight: 1.55, spacing: 4, inset: true, bar: true, hover: true,
+    font: "inter", lineHeight: 1.55, spacing: 4, inset: true, bar: true, hover: true,
     smallTime: false, dimHistory: false, separators: false, alternate: false,
   },
   chatterino: {
-    font: "helvetica", textSize: 100, lineHeight: 1.2, spacing: 4, inset: false, bar: false, hover: false,
+    font: "helvetica", lineHeight: 1.2, spacing: 4, inset: false, bar: false, hover: false,
     smallTime: true, dimHistory: true, separators: false, alternate: false,
   },
 } satisfies Record<string, ThemeLayout>;
 
 const builtIn = (style: keyof typeof LAYOUTS, name: string, mode: Mode, colors: Required<ThemeColors>): Theme =>
-  ({ id: `${style}-${mode}`, name, colors, layout: LAYOUTS[style] });
+  ({ id: `${style}-${mode}`, name, colors, layout: LAYOUTS[style], modes: [mode] });
 
 export const BUILT_IN_THEMES: Theme[] = [
   builtIn("twitch", "Twitch", "dark", {
@@ -94,7 +95,10 @@ export const BUILT_IN_THEMES: Theme[] = [
   }),
 ];
 
-export const isBuiltIn = (id: string) => BUILT_IN_THEMES.some((theme) => theme.id === id);
+const BASIC_COLORS: Record<Mode, ThemeColors> = {
+  dark: { background: "#1c1c1e", text: "#f2f2f2", accent: "#3b82f6" },
+  light: { background: "#ffffff", text: "#1c1c1e", accent: "#2563eb" },
+};
 
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
@@ -163,7 +167,7 @@ export function themeStyle(theme: Theme, fontSize: number): Record<string, strin
     ...Object.fromEntries(Object.entries(colors).map(([key, value]) => [`--${key}`, value])),
     "--overlay": `${colors.background}99`,
     "--chat-font": FONTS[layout.font],
-    "--chat-size": `${(fontSize * layout.textSize) / 100}px`,
+    "--chat-size": `${fontSize}px`,
     "--chat-line": String(layout.lineHeight),
     "--row-spacing": `${layout.spacing}px`,
     "--row-padding": layout.inset ? "10px" : "8px",
@@ -207,7 +211,9 @@ export function parseTheme(value: any): Theme | null {
 
   const name = typeof value.name === "string" ? value.name.trim().slice(0, NAME_LENGTH) : "";
   const id = typeof value.id === "string" && value.id.startsWith("custom-") ? value.id : newId();
-  return { id, name: name || "Theme", colors: colors as ThemeColors, layout };
+  const theme: Theme = { id, name: name || "Theme", colors: colors as ThemeColors, layout, modes: [] };
+  theme.modes = Array.isArray(value.modes) ? MODES.filter((mode) => value.modes.includes(mode)) : [modeOf(theme)];
+  return theme;
 }
 
 /** "Twitch" becomes "Twitch 2", or the next free number. */
@@ -221,15 +227,18 @@ function freeName(name: string, themes: Theme[]): string {
 }
 
 export const copyTheme = (theme: Theme, themes: Theme[]): Theme =>
-  ({ id: newId(), name: freeName(theme.name, themes), colors: { ...theme.colors }, layout: { ...theme.layout } });
+  ({ ...structuredClone(theme), id: newId(), name: freeName(theme.name, themes) });
 
-export const exportTheme = ({ name, colors, layout }: Theme): string => JSON.stringify({ name, colors, layout }, null, 2);
+/** A plain theme to start from. */
+export const newTheme = (name: string, mode: Mode, themes: Theme[]): Theme =>
+  copyTheme({ id: "", name, colors: BASIC_COLORS[mode], layout: LAYOUTS.twitch, modes: [mode] }, themes);
 
-/** Null if the text is not a theme. */
-export function importTheme(text: string, themes: Theme[]): Theme | null {
+export const exportTheme = ({ id: _, ...theme }: Theme): string => JSON.stringify(theme, null, 2);
+
+/** Reads an exported theme. Null if the text is not one. */
+export function readTheme(text: string): Theme | null {
   try {
-    const theme = parseTheme(JSON.parse(text));
-    return theme && copyTheme(theme, themes);
+    return parseTheme(JSON.parse(text));
   } catch {
     return null;
   }
@@ -239,3 +248,7 @@ export const DEFAULT_THEMES: Record<Mode, string> = { dark: "twitch-dark", light
 
 export const findTheme = (id: string, themes: Theme[]): Theme | undefined =>
   BUILT_IN_THEMES.find((theme) => theme.id === id) ?? themes.find((theme) => theme.id === id);
+
+/** The themes to choose from for a mode. The chosen one is always among them. */
+export const themesFor = (mode: Mode, themes: Theme[], chosen: string): Theme[] =>
+  [...BUILT_IN_THEMES, ...themes].filter((theme) => theme.modes.includes(mode) || theme.id === chosen);
