@@ -2,6 +2,19 @@
 
 Live Twitch and Kick chat in [IINA](https://iina.io)'s sidebar: beside the video, never over it.
 
+## Quick start
+
+You need IINA 1.5.0 or later.
+
+1. Download the `.iinaplgz` file from the [latest release](https://github.com/Fogucoco/iina-stream-chat/releases/latest).
+2. Double-click it, or choose it in IINA under **Settings > Plugins > Install Local Package…**, and enable the plugin.
+3. Turn off **Edge-to-Edge Video** in IINA, otherwise the sidebar covers the video. The plugin shows how.
+4. Open a live stream by its URL, such as `https://www.twitch.tv/some_channel`, and click the plugins button in IINA.
+
+If the chat does not appear, quit IINA with Command-Q and open it again. To open the chat by itself for every stream, turn on "Open the chat when a stream starts" in the plugin's settings.
+
+## About
+
 > [!NOTE]
 > This plugin is entirely vibe-coded. Contributions are welcome. There are no specific rules for them, so just follow common best practices.
 
@@ -10,20 +23,6 @@ Live Twitch and Kick chat in [IINA](https://iina.io)'s sidebar: beside the video
 - **Chat tools:** message history, badges, deletions, highlights and ignored words.
 - **Stream info:** viewers, stream duration and your own watch time, with statistics.
 - **Themes:** 21 built in, an editor for your own, and Liquid Glass.
-
-## Install
-
-You need IINA 1.5.0 or later and Node.js. There are no releases yet, so build it yourself:
-
-```sh
-npm install
-npm run link   # builds the plugin and links it into IINA
-```
-
-Restart IINA, enable the plugin in **Settings > Plugins** and open a live stream.
-
-> [!IMPORTANT]
-> Turn off **Edge-to-Edge Video** in IINA, otherwise the sidebar covers the video. The plugin shows how.
 
 ## Log in to write
 
@@ -84,10 +83,20 @@ streamlink \
 
 ## Development
 
+You need Node.js. To use your own build, link it into IINA and restart IINA:
+
+```sh
+npm install
+npm run link     # builds the plugin and links it into IINA
+```
+
+Other commands:
+
 ```sh
 npm run check    # type check and unit tests
 npm run build    # writes dist/iina-stream-chat.iinaplugin
 npm run preview  # writes dist/preview/index.html with the built-in themes side by side
+npm run package  # writes the installable .iinaplgz file for a release
 ```
 
 ## Credits

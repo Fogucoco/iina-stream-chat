@@ -8,6 +8,7 @@
     "build": "node scripts/build.mjs",
     "preview": "node scripts/preview.mjs",
     "link": "npm run build && sh scripts/link.sh",
+    "package": "npm run build && sh scripts/package.sh",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "npm run typecheck && npm test"
