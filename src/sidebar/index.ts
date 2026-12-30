@@ -18,9 +18,13 @@ const post = <K extends keyof ToMain>(name: K, data: ToMain[K]) => iina.postMess
 const listen = <K extends keyof ToPage>(name: K, callback: (data: ToPage[K]) => void) =>
   iina.onMessage(name, (data) => callback(unpack(data)));
 
-const systemDark = matchMedia("(prefers-color-scheme: dark)");
+/** The page gets the appearance of IINA's window, which can differ from the one of macOS. */
+const iinaDark = matchMedia("(prefers-color-scheme: dark)");
+
+const MACOS_THEME_INTERVAL_MS = 5000;
 
 class App {
+  private macosDark: boolean | null = null;
   private session: TwitchSession | null = null;
   private channel: ChannelRef | null = null;
   private playing = false;
@@ -57,7 +61,19 @@ class App {
 
   private get theme(): "dark" | "light" {
     const { theme } = this.settings;
-    return theme === "system" ? (systemDark.matches ? "dark" : "light") : theme;
+    if (theme === "dark" || theme === "light") return theme;
+    const dark = theme === "macos" ? (this.macosDark ?? iinaDark.matches) : iinaDark.matches;
+    return dark ? "dark" : "light";
+  }
+
+  macosTheme(dark: boolean): void {
+    if (dark === this.macosDark) return;
+    this.macosDark = dark;
+    if (this.settings.theme === "macos") this.applyLook();
+  }
+
+  askMacosTheme(): void {
+    if (this.settings.theme === "macos" && !document.hidden) post("askMacosTheme", {});
   }
 
   private connectControls(): void {
@@ -84,7 +100,8 @@ class App {
       const url = (event.target as Element).closest<HTMLElement>("[data-url]")?.dataset.url;
       if (url && getSelection()?.isCollapsed !== false) post("openUrl", { url });
     });
-    systemDark.addEventListener("change", () => this.applyLook());
+    iinaDark.addEventListener("change", () => this.applyLook());
+    setInterval(() => this.askMacosTheme(), MACOS_THEME_INTERVAL_MS);
   }
 
   private showSettings(show: boolean): void {
@@ -108,6 +125,7 @@ class App {
     root.dataset.look = this.settings.look;
     root.style.setProperty("--font-size", `${this.settings.fontSize}px`);
     this.view.reset();
+    this.askMacosTheme();
   }
 
   playback({ playing, channel }: ToPage["playback"]): void {
@@ -155,8 +173,12 @@ listen("init", ({ language, settings }) => {
   app = new App(translator(languageOf(language)), parseSettings(settings));
 });
 listen("playback", (state) => app?.playback(state));
+listen("macosTheme", ({ dark }) => app?.macosTheme(dark));
 
-const reportVisible = () => post("visible", { visible: !document.hidden });
+const reportVisible = () => {
+  post("visible", { visible: !document.hidden });
+  app?.askMacosTheme();
+};
 document.addEventListener("visibilitychange", reportVisible);
 reportVisible();
 post("ready", {});

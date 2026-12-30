@@ -43,7 +43,7 @@ const en = {
   // Settings.
   appearance: "Appearance",
   look: "Style",
-  theme: "Theme", themeSystem: "Same as system", themeDark: "Dark", themeLight: "Light",
+  theme: "Theme", themeIina: "Same as IINA", themeMacos: "Same as macOS", themeDark: "Dark", themeLight: "Light",
   fontSize: "Font size",
   timestamps: "Timestamps", off: "Off",
   emotes: "Show emotes",
@@ -117,7 +117,7 @@ const ru: typeof en = {
 
   appearance: "Внешний вид",
   look: "Стиль",
-  theme: "Тема", themeSystem: "Как в системе", themeDark: "Тёмная", themeLight: "Светлая",
+  theme: "Тема", themeIina: "Как в IINA", themeMacos: "Как в macOS", themeDark: "Тёмная", themeLight: "Светлая",
   fontSize: "Размер шрифта",
   timestamps: "Время сообщений", off: "Не показывать",
   emotes: "Показывать эмоуты",

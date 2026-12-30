@@ -58,7 +58,9 @@ export class SettingsPanel {
     this.root.replaceChildren(
       section("appearance",
         this.select("look", "look", [["chatterino", "Chatterino"], ["twitch", "Twitch"]]),
-        this.select("theme", "theme", [["system", t("themeSystem")], ["dark", t("themeDark")], ["light", t("themeLight")]]),
+        this.select("theme", "theme", [
+          ["iina", t("themeIina")], ["macos", t("themeMacos")], ["dark", t("themeDark")], ["light", t("themeLight")],
+        ]),
         this.number("fontSize", "fontSize"),
         this.select("timestamps", "timestampFormat", TIMESTAMP_FORMATS.map((format) => [format, format || t("off")])),
         this.checkbox("emotes", "emotes"),

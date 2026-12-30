@@ -38,7 +38,8 @@ export const HIGHLIGHT_COLOR = "#7f3f49";
 
 export interface Settings {
   look: "chatterino" | "twitch";
-  theme: "system" | "dark" | "light";
+  /** "iina" follows the theme set in IINA, "macos" the one of the whole system. */
+  theme: "iina" | "macos" | "dark" | "light";
   fontSize: number;
   timestampFormat: string;
   emotes: boolean;
@@ -62,7 +63,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   look: "twitch",
-  theme: "system",
+  theme: "iina",
   fontSize: 16,
   timestampFormat: "h:mm",
   emotes: true,
@@ -128,7 +129,7 @@ export function parseSettings(json: unknown): Settings {
   settings.ignorePhrases = readList(saved?.ignorePhrases, { ...rule, block: false, replacement: "***" });
   for (const key of Object.keys(LIMITS) as (keyof typeof LIMITS)[]) settings[key] = clampSetting(key, settings[key]);
   if (!["chatterino", "twitch"].includes(settings.look)) settings.look = DEFAULT_SETTINGS.look;
-  if (!["system", "dark", "light"].includes(settings.theme)) settings.theme = DEFAULT_SETTINGS.theme;
+  if (!["iina", "macos", "dark", "light"].includes(settings.theme)) settings.theme = DEFAULT_SETTINGS.theme;
   if (!TIMESTAMP_FORMATS.includes(settings.timestampFormat)) settings.timestampFormat = DEFAULT_SETTINGS.timestampFormat;
   return settings;
 }

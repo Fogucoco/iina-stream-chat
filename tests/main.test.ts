@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { pack } from "../src/core/bridge";
 import { DEFAULT_SETTINGS } from "../src/core/settings";
 
 /** Loads the main script against a fake IINA whose window is not open yet, as when IINA starts. */
@@ -14,7 +15,12 @@ async function load() {
     loadFile: vi.fn(), show: vi.fn(), hide: vi.fn(), postMessage: vi.fn(),
     onMessage: (name: string, callback: (data: unknown) => void) => (pageListeners[name] = callback),
   };
+  const standaloneWindow = {
+    loadFile: vi.fn(), postMessage: vi.fn(),
+    onMessage: (name: string, callback: (data: unknown) => void) => (pageListeners[`theme:${name}`] = callback),
+  };
   vi.stubGlobal("iina", {
+    standaloneWindow,
     core: { window }, menu, sidebar,
     event: { on: (name: string, callback: () => void) => (events[name] = callback) },
     mpv: { getString: () => "" },
@@ -22,7 +28,7 @@ async function load() {
     utils: { open: vi.fn(), preferredLocalizations: () => ["en"] },
   });
   await import("../src/main/index");
-  return { events, menu, pageListeners, sidebar, window };
+  return { events, menu, pageListeners, sidebar, standaloneWindow, window };
 }
 
 describe("main script", () => {
@@ -45,5 +51,18 @@ describe("main script", () => {
     events["iina.window-loaded"]!();
     pageListeners.settings!({ json: JSON.stringify({ ...DEFAULT_SETTINGS, hotkey: "Alt+c" }) });
     expect(menu.forceUpdate).toHaveBeenCalledOnce();
+  });
+
+  it("loads the macOS theme page only when asked, once", async () => {
+    const { events, pageListeners, sidebar, standaloneWindow, window } = await load();
+    window.loaded = true;
+    events["iina.window-loaded"]!();
+    expect(standaloneWindow.loadFile).not.toHaveBeenCalled();
+    pageListeners.askMacosTheme!({});
+    pageListeners.askMacosTheme!({});
+    expect(standaloneWindow.loadFile).toHaveBeenCalledOnce();
+    expect(standaloneWindow.postMessage).toHaveBeenCalledOnce();
+    pageListeners["theme:dark"]!({ dark: true });
+    expect(sidebar.postMessage).toHaveBeenLastCalledWith("macosTheme", pack({ dark: true }));
   });
 });

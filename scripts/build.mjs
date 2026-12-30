@@ -9,7 +9,7 @@ await cp("static", out, { recursive: true });
 await cp("THIRD_PARTY.md", `${out}/THIRD_PARTY.md`);
 
 await build({
-  entryPoints: { main: "src/main/index.ts", sidebar: "src/sidebar/index.ts" },
+  entryPoints: { main: "src/main/index.ts", sidebar: "src/sidebar/index.ts", theme: "src/theme/index.ts" },
   outdir: out,
   bundle: true,
   format: "iife",

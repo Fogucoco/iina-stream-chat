@@ -4,7 +4,7 @@ import { languageOf, translator } from "../core/i18n";
 import type { ToMain, ToPage } from "../core/protocol";
 import { parseSettings } from "../core/settings";
 
-const { core, event, menu, mpv, preferences, sidebar, utils } = iina;
+const { core, event, menu, mpv, preferences, sidebar, standaloneWindow, utils } = iina;
 
 /** Longer than IINA's 0.24 s sidebar animation, so that hiding starts after showing has ended. */
 const PRESELECT_MS = 350;
@@ -14,6 +14,7 @@ const t = translator(language);
 
 let pageReady = false;
 let visible = false;
+let themeProbeLoaded = false;
 let hotkey: string | null = null;
 /** The channel for which the chat was already opened by itself, so that closing it sticks. */
 let autoOpened = "";
@@ -53,6 +54,21 @@ function updateMenu(): void {
   }, next ? { keyBinding: next } : {}));
 }
 
+/**
+ * IINA gives its own theme to the player window only and has no API for the macOS theme. A plugin
+ * window keeps the macOS theme, so a page in one that is never opened can report it. macOS suspends
+ * such a page after a while, and a message wakes it up.
+ */
+function askMacosTheme(): void {
+  if (themeProbeLoaded) {
+    standaloneWindow.postMessage("ask", {});
+    return;
+  }
+  themeProbeLoaded = true;
+  standaloneWindow.loadFile("theme.html");
+  standaloneWindow.onMessage("dark", ({ dark }) => post("macosTheme", { dark: Boolean(dark) }));
+}
+
 function setUpSidebar(): void {
   pageReady = false;
   // loadFile clears the message listeners, so they must be added after it.
@@ -66,6 +82,7 @@ function setUpSidebar(): void {
   listen("openUrl", ({ url }) => {
     if (/^https?:\/\//i.test(url)) utils.open(url);
   });
+  listen("askMacosTheme", askMacosTheme);
   listen("settings", ({ json }) => {
     preferences.set("settings", json);
     preferences.sync();

@@ -4,6 +4,7 @@ import type { ChannelRef } from "./channel";
 export interface ToPage {
   init: { language: string; settings: string };
   playback: { playing: boolean; channel: ChannelRef | null };
+  macosTheme: { dark: boolean };
 }
 
 /** Messages from the page to the main script. */
@@ -12,6 +13,8 @@ export interface ToMain {
   visible: { visible: boolean };
   openUrl: { url: string };
   settings: { json: string };
+  /** Asks for `macosTheme`. */
+  askMacosTheme: Record<string, never>;
 }
 
 export function channelUrl({ platform, name }: ChannelRef): string {

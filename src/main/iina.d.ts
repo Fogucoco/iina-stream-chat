@@ -31,6 +31,11 @@ declare const iina: {
     open(url: string): boolean;
     preferredLocalizations(): string[];
   };
+  standaloneWindow: {
+    loadFile(path: string): void;
+    postMessage(name: string, data: object): void;
+    onMessage(name: string, callback: (data: any) => void): void;
+  };
   mpv: { getString(property: string): string | null };
   sidebar: {
     loadFile(path: string): void;

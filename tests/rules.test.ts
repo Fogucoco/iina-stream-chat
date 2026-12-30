@@ -79,7 +79,12 @@ describe("settings", () => {
     expect(parseSettings("oops")).toEqual(DEFAULT_SETTINGS);
     expect(parseSettings("null")).toEqual(DEFAULT_SETTINGS);
     expect(parseSettings('{"fontSize":"big","theme":"pink","delaySeconds":-5,"messageLimit":99999}'))
-      .toMatchObject({ fontSize: 16, theme: "system", delaySeconds: 0, messageLimit: 1000 });
+      .toMatchObject({ fontSize: 16, theme: "iina", delaySeconds: 0, messageLimit: 1000 });
+  });
+
+  it("moves the old \"system\" theme to IINA's, which is what it did", () => {
+    expect(parseSettings('{"theme":"system"}').theme).toBe("iina");
+    expect(parseSettings('{"theme":"macos"}').theme).toBe("macos");
   });
 
   it("keeps saved values", () => {
