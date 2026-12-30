@@ -9,6 +9,7 @@ export function applyTheme(element: HTMLElement, colors: ThemeColors, layout: Th
   // The style sheet treats these colors differently.
   element.dataset.gradients = COLOR_KEYS.filter((key) => colors.gradients?.[key]).join(" ");
   element.toggleAttribute("data-translucent", Boolean(colors.transparency));
+  element.toggleAttribute("data-clear", colors.transparency === 100);
   element.dataset.brightness = brightnessOf(colors);
 }
 
