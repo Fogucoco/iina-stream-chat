@@ -48,12 +48,6 @@ button, input, select, textarea {
   opacity: var(--background-opacity);
   pointer-events: none;
 }
-#video { position: fixed; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; }
-/* Larger than the page, because the blur fades out at the edges. The limits of the brightness are also in core/themes.ts. */
-#video img { position: absolute; inset: -60px; width: calc(100% + 120px); height: calc(100% + 120px); filter: blur(40px) saturate(1.6) brightness(0.55); opacity: 0; transition: opacity 2s; }
-[data-brightness="light"] #video img { filter: blur(40px) saturate(1.6) contrast(0.5) brightness(1.5); }
-#video .shown { opacity: 1; }
-:where([data-gradients~="border"]) :is(#bar, .info, #hint, #compose, .themeBar, .themeControls, .demoCompose, .row) { border-image: var(--border-image) 1; }
 button:hover { border-color: var(--muted); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
 .error { color: #f04747; margin: 4px 0 0; }

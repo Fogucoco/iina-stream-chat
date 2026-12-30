@@ -24,8 +24,6 @@ export type ThemeColors = Record<MainColor, string> & Partial<Record<ExtraColor,
   gradients?: Partial<Record<ColorKey, Gradient>>;
   /** Percent. Behind the background lies the glass of IINA's sidebar. */
   transparency?: number;
-  /** Puts the blurred colors of the stream between the background and the glass. */
-  video?: boolean;
 };
 /** Everything with a color of its own in the editor. */
 export const COLOR_KEYS = [...MAIN_COLORS, ...EXTRA_COLORS, "names"] as const;
@@ -110,12 +108,6 @@ function middle(id: string, name: string, colors: AllColors): Theme {
   const both: ThemeColors = { ...colors, nameContrast: 3.5 };
   return { id, name, colors: { dark: both, light: both }, modes: [...MODES], layout: LAYOUTS.system };
 }
-
-/** The same in both modes. */
-const VIDEO_COLORS: ThemeColors = {
-  background: "#101014", text: "#ffffff", accent: "#a9d0ff", muted: "#d6d7dc", link: "#b5d7ff",
-  nameContrast: 3.5, transparency: 55, video: true,
-};
 
 /** Light text on a gradient, the same in both modes. The buttons and lines let the gradient through. */
 function gradient(id: string, name: string, angle: number, stops: string[], text: string, accent: string, muted: string): Theme {
@@ -270,7 +262,6 @@ export const BUILT_IN_THEMES: Theme[] = [
       light: { background: "#ffffff", text: "#1d1d1f", accent: "#007aff", muted: "#45454a", link: "#00469c", nameContrast: 3.5, transparency: 100 },
     },
   },
-  { id: "video", name: "Video", colors: { dark: VIDEO_COLORS, light: VIDEO_COLORS }, modes: [...MODES], layout: LAYOUTS.system },
 ];
 
 const BASIC_COLORS: Record<Mode, ThemeColors> = {
@@ -322,15 +313,10 @@ function represent(colors: ThemeColors): ThemeColors {
 export const brightnessOf = ({ background }: ThemeColors): Mode =>
   contrast(background, "#ffffff") >= contrast(background, "#000000") ? "dark" : "light";
 
-/**
- * What text has to be readable on. Behind a transparent background it is a guess for the glass, and for
- * the video the brightest or darkest color that the filter in the style sheet lets through.
- */
+/** What text has to be readable on. Behind a transparent background it is a guess for the glass. */
 export function surfaceOf(colors: ThemeColors): string {
-  const { background, transparency = 0, video } = colors;
-  const dark = brightnessOf(colors) === "dark";
-  const behind = video ? (dark ? "#8c8c8c" : "#606060") : dark ? "#5a5a5e" : "#c8c8cc";
-  return mix(background, behind, transparency / 100);
+  const { background, transparency = 0 } = colors;
+  return mix(background, brightnessOf(colors) === "dark" ? "#5a5a5e" : "#c8c8cc", transparency / 100);
 }
 
 /** A color from the chat, such as that of a user, changed until it can be read on the theme's background. */
@@ -355,7 +341,7 @@ export const nameColor = (hex: string, colors: ThemeColors): string => colors.na
 export const colorsFor = (theme: Theme, mode: Mode): ThemeColors =>
   theme.colors[theme.modes.includes(mode) ? mode : (theme.modes[0] ?? mode)];
 
-export function resolveColors({ names: _, nameContrast: __, gradients: ___, transparency: ____, video: _____, ...colors }: ThemeColors): AllColors {
+export function resolveColors({ names: _, nameContrast: __, gradients: ___, transparency: ____, ...colors }: ThemeColors): AllColors {
   const { background, text, accent } = colors;
   let link = accent;
   for (let share = 0.1; contrast(link, background) < READABLE_CONTRAST && share < 1; share += 0.1) link = mix(accent, text, share);
@@ -477,7 +463,6 @@ function parseColors(value: any): ThemeColors | null {
   if (value?.nameContrast > min && Number.isFinite(value.nameContrast)) colors.nameContrast = Math.min(max, value.nameContrast);
   if (Object.keys(gradients).length) colors.gradients = gradients;
   if (value?.transparency > 0 && Number.isFinite(value.transparency)) colors.transparency = Math.min(TRANSPARENCY_LIMITS[1], value.transparency);
-  if (value?.video === true) colors.video = true;
   return MAIN_COLORS.every((key) => colors[key]) ? represent(colors as ThemeColors) : null;
 }
 

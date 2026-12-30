@@ -7,7 +7,7 @@ import {
 
 const twitch = findTheme("twitch", [])!;
 
-const GRADIENTS = ["deep-sage", "charcoal", "ocean", "aurora", "dusk", "sunset", "video"];
+const GRADIENTS = ["deep-sage", "charcoal", "ocean", "aurora", "dusk", "sunset"];
 const MIDDLE = ["slate", "sage", "mocha", ...GRADIENTS];
 
 describe("themes", () => {
@@ -148,7 +148,7 @@ describe("themes", () => {
   });
 
   it("keeps text readable on what shows through a transparent background", () => {
-    for (const id of ["liquid-glass", "video"]) {
+    for (const id of ["liquid-glass"]) {
       for (const mode of MODES) {
         const colors = findTheme(id, [])!.colors[mode];
         for (const key of ["text", "muted", "link"] as const) expect(contrast(colors[key]!, surfaceOf(colors))).toBeGreaterThanOrEqual(4.5);
@@ -157,8 +157,8 @@ describe("themes", () => {
       }
     }
     expect(surfaceOf(twitch.colors.dark)).toBe(twitch.colors.dark.background);
-    const bad = parseTheme({ ...twitch, colors: { dark: { ...twitch.colors.dark, transparency: "50", video: 1 } } })!.colors.dark;
-    expect([bad.transparency, bad.video]).toEqual([undefined, undefined]);
+    const bad = parseTheme({ ...twitch, colors: { dark: { ...twitch.colors.dark, transparency: "50" } } })!.colors.dark;
+    expect(bad.transparency).toBeUndefined();
   });
 
   it("reads colors", () => {
