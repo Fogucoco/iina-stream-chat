@@ -7,6 +7,7 @@ import { MessageStore, type Message } from "../core/messages";
 import { PaintStore } from "../core/paints";
 import type { Settings } from "../core/settings";
 import { fetchJson } from "./http";
+import type { Live } from "./infoLine";
 import { LiveSocket } from "./socket";
 
 const DELAY_CHECK_MS = 250;
@@ -82,6 +83,9 @@ export abstract class Session<Event> implements LiveEvents {
     this.droppedAt = 0;
     this.joinedAt ||= now;
   }
+
+  /** Null if the stream is off, undefined if there is no way to know. */
+  abstract loadLive(): Promise<Live | null | undefined>;
 
   protected abstract loadMissed(after: number, before: number): Promise<Event[]>;
 

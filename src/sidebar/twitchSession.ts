@@ -1,4 +1,5 @@
-import { parseBttvChannel, parseFfzChannel, twitchEmote } from "../core/emotes";
+import { nativeSets, ownersOf } from "../core/emoteGroups";
+import { parseBttvChannel, parseFfzChannel } from "../core/emotes";
 import type { Translate } from "../core/i18n";
 import { parseIrc, type IrcMessage } from "../core/irc";
 import { applyBttvEvent } from "../core/liveEmotes";
@@ -7,6 +8,7 @@ import type { Settings } from "../core/settings";
 import { TwitchChat } from "../core/twitch";
 import type { TwitchAccount } from "./account";
 import { fetchJson } from "./http";
+import type { Live } from "./infoLine";
 import { Session } from "./session";
 import { LiveSocket } from "./socket";
 
@@ -14,6 +16,7 @@ const HISTORY_URL = "https://recent-messages.robotty.de/api/v2/recent-messages";
 const ROOM_TIMEOUT_MS = 10_000;
 /** Most messages per second that a gap in the connection is assumed to have, as in Chatterino. */
 const GAP_RATE = 10;
+const USERS_PER_REQUEST = 100;
 const BLOCKS_RETRY_MS = 30_000;
 /** Shared by all channels, as Twitch counts all messages of a user. */
 const rateLimiter = new RateLimiter();
@@ -134,7 +137,7 @@ export class TwitchSession extends Session<IrcMessage> {
     const { user } = this.account;
     clearTimeout(this.blocksTimer);
     this.emotesLoaded = false;
-    this.emotes.native = new Map();
+    this.emotes.nativeSets = [];
     chat.privileged = false;
     chat.blocked = new Set();
     chat.setSelf({ id: user?.id ?? "", login: user?.login ?? "" });
@@ -181,6 +184,16 @@ export class TwitchSession extends Session<IrcMessage> {
     void load("bits/cheermotes", { broadcaster_id: roomId }, (json) => this.emotes.cheers.load(json));
   }
 
+  /** Twitch tells it only to logged-in users. */
+  async loadLive(): Promise<Live | null | undefined> {
+    const { roomId } = this.chat as TwitchChat;
+    if (!this.account.user || !roomId) return undefined;
+    const { status, json } = await this.account.helix("streams", { user_id: roomId });
+    if (status !== 200) return undefined;
+    const stream = json?.data?.[0];
+    return stream ? { viewers: Number(stream.viewer_count) || 0, startedAt: Date.parse(stream.started_at) || 0 } : null;
+  }
+
   /** Loads the Twitch emotes that the user can send, once they start writing. */
   async loadOwnEmotes(): Promise<void> {
     const { user } = this.account;
@@ -189,8 +202,13 @@ export class TwitchSession extends Session<IrcMessage> {
     this.emotesLoaded = true;
     try {
       const emotes = await this.account.helixList("chat/emotes/user", { user_id: user.id, broadcaster_id: roomId });
-      if (!this.isFor(user.id)) return;
-      this.emotes.native = new Map(emotes.map(({ id, name }) => [String(name), twitchEmote(String(id), String(name))]));
+      const owners = new Map<string, string>();
+      const ids = ownersOf(emotes);
+      for (let i = 0; i < ids.length; i += USERS_PER_REQUEST) {
+        const { json } = await this.account.helix("users", { id: ids.slice(i, i + USERS_PER_REQUEST) });
+        for (const owner of json?.data ?? []) owners.set(String(owner.id), String(owner.display_name || owner.login));
+      }
+      if (this.isFor(user.id)) this.emotes.nativeSets = nativeSets(emotes, owners, roomId);
     } catch {
       this.emotesLoaded = false;
     }

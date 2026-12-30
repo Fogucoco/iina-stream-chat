@@ -15,7 +15,7 @@ function findUsers(query: string, users: Chatter[]): Chatter[] {
   return users.filter(({ login }) => login.startsWith(start));
 }
 
-function compareNames(a: string, b: string): number {
+export function compareNames(a: string, b: string): number {
   const [x, y] = [a.toLowerCase(), b.toLowerCase()];
   if (x !== y) return x < y ? -1 : 1;
   return a > b ? -1 : 1;

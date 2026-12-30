@@ -14,9 +14,6 @@ interface ComposerOptions {
   onFocus(): void;
 }
 
-/** When to look, after a click, whether IINA has taken the keyboard. */
-const FOCUS_CHECKS_MS = [50, 300];
-
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 /** The field for writing messages, with Tab completion, suggestions, replies and earlier messages. */
@@ -47,7 +44,6 @@ export class Composer {
     input.onfocus = () => options.onFocus();
     input.onblur = () => this.hideSuggestions();
     input.onkeydown = (event) => this.keyDown(event);
-    input.onmousedown = () => FOCUS_CHECKS_MS.forEach((ms) => setTimeout(() => this.keepKeyboard(), ms));
     // Hidden, for example behind the settings, the field has no height to measure.
     let width = 0;
     new ResizeObserver(() => {
@@ -77,16 +73,6 @@ export class Composer {
     this.form.hidden = !shown;
   }
 
-  /**
-   * IINA takes the keyboard for its shortcuts whenever its window becomes active, also when that
-   * happens through a click into this field. Focusing the field again gives the keyboard back.
-   */
-  private keepKeyboard(): void {
-    if (document.hasFocus() || document.activeElement !== this.input) return;
-    this.input.blur();
-    this.input.focus();
-  }
-
   /** Another channel: what was written for the old one must not go to the new one. */
   clear(): void {
     this.reply(null);
@@ -102,10 +88,16 @@ export class Composer {
   }
 
   mention(name: string): void {
+    const first = this.input.value.slice(0, this.input.selectionStart).trim() === "";
+    this.insertWord(`@${name}${first ? "," : ""}`);
+  }
+
+  /** Puts a word at the cursor, with the spaces it needs. */
+  insertWord(word: string): void {
     const { input } = this;
-    const before = input.value.slice(0, input.selectionStart);
-    const glue = before && !/\s$/.test(before) ? " " : "";
-    this.insert(input.selectionStart, input.selectionEnd, `${glue}@${name}${before.trim() ? "" : ","} `);
+    const glue = /\S$/.test(input.value.slice(0, input.selectionStart)) ? " " : "";
+    this.completion = null;
+    this.insert(input.selectionStart, input.selectionEnd, `${glue}${word} `);
     input.focus();
   }
 

@@ -9,6 +9,10 @@ An [IINA](https://iina.io) plugin that shows live Twitch and Kick chat in IINA's
 - IINA 1.5.0 or later
 - "Edge-to-Edge Video" turned off in IINA, otherwise the sidebar covers the video
 
+## Stream info
+
+The line under the channel name shows the viewers, how long the stream lasts, and how long you have watched: since you opened the stream, and this channel in all. Pauses do not count. Watch times stay on your Mac, in the plugin's preferences. Twitch tells viewers and duration only after a login.
+
 ## Twitch login
 
 Open the plugin's settings, choose "Log in with Twitch" and confirm the code in the browser. The plugin asks only for permission to send messages, to read your block list and to read your emotes. The login is stored in the macOS Keychain. Twitch ends it after 30 days without use.
@@ -16,6 +20,7 @@ Open the plugin's settings, choose "Log in with Twitch" and confirm the code in 
 In the message field:
 
 - Return sends, Control-Return sends and keeps the text, Up and Down browse earlier messages.
+- The smiley button opens a menu with all your emotes and a search.
 - Tab completes emotes and names; `:` and `@` open a list.
 - To reply, use the button that appears over a message. Right-click a name to mention that person.
 

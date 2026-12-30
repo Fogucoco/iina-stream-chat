@@ -41,7 +41,8 @@ declare const iina: {
     postMessage(name: string, data: object): void;
     onMessage(name: string, callback: (data: any) => void): void;
   };
-  mpv: { getString(property: string): string | null };
+  /** Must not be called after the window has closed: while IINA quits, that would crash it. */
+  mpv: { getFlag(property: string): boolean; getString(property: string): string | null };
   sidebar: {
     loadFile(path: string): void;
     show(): void;

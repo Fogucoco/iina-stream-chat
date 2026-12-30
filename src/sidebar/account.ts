@@ -224,8 +224,8 @@ export class TwitchAccount {
   }
 
   /** Calls the Twitch API as the user. Fails only without a network. */
-  async helix(path: string, query: Record<string, string>, body?: object): Promise<HelixAnswer> {
-    const search = new URLSearchParams(query).toString();
+  async helix(path: string, query: Record<string, string | string[]>, body?: object): Promise<HelixAnswer> {
+    const search = new URLSearchParams(Object.entries(query).flatMap(([key, value]) => [value].flat().map((one) => [key, one]))).toString();
     const url = `https://api.twitch.tv/helix/${path}${search ? `?${search}` : ""}`;
     for (let attempt = 0; ; attempt++) {
       const { saved } = this;

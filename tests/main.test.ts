@@ -12,7 +12,8 @@ async function load() {
     keychain[`${service}/${name}`] = text;
     return true;
   });
-  const setPreference = vi.fn();
+  const stored: Record<string, string> = {};
+  const setPreference = vi.fn((key: string, value: string) => void (stored[key] = value));
   const menu = {
     item: vi.fn((title: string, action: () => void, options: object) => ({ title, action, options })),
     addItem: vi.fn(), removeAllItems: vi.fn(), forceUpdate: vi.fn(),
@@ -25,19 +26,20 @@ async function load() {
     loadFile: vi.fn(), postMessage: vi.fn(),
     onMessage: (name: string, callback: (data: unknown) => void) => (pageListeners[`theme:${name}`] = callback),
   };
+  const mpv = { getFlag: vi.fn(() => false), getString: () => "https://www.twitch.tv/Some_Channel" };
   vi.stubGlobal("iina", {
     standaloneWindow,
     core: { window }, menu, sidebar,
     event: { on: (name: string, callback: () => void) => (events[name] = callback) },
-    mpv: { getString: () => "" },
-    preferences: { get: () => "{}", set: setPreference, sync: vi.fn() },
+    mpv,
+    preferences: { get: (key: string) => stored[key] ?? "{}", set: setPreference, sync: vi.fn() },
     utils: {
       open: vi.fn(), preferredLocalizations: () => ["en"],
       keychainRead: (service: string, name: string) => keychain[`${service}/${name}`] ?? false, keychainWrite,
     },
   });
   await import("../src/main/index");
-  return { events, keychainWrite, menu, pageListeners, setPreference, sidebar, standaloneWindow, window };
+  return { events, keychainWrite, menu, mpv, pageListeners, setPreference, sidebar, standaloneWindow, window };
 }
 
 describe("main script", () => {
@@ -88,5 +90,19 @@ describe("main script", () => {
     keychainWrite.mockReturnValueOnce(false);
     pageListeners.saveAccount!({ json: "{}" });
     expect(sidebar.postMessage).toHaveBeenLastCalledWith("accountNotSaved", pack({}));
+  });
+
+  it("counts watch time and does not touch mpv once the window has closed", async () => {
+    const { events, mpv, setPreference } = await load();
+    events["iina.file-loaded"]!();
+    vi.advanceTimersByTime(30_000);
+    expect(setPreference).toHaveBeenLastCalledWith("watchTimes", '{"twitch/some_channel":30}');
+    events["iina.window-will-close"]!();
+    mpv.getFlag.mockClear();
+    setPreference.mockClear();
+    events["mpv.pause.changed"]!();
+    vi.advanceTimersByTime(60_000);
+    expect(mpv.getFlag).not.toHaveBeenCalled();
+    expect(setPreference).not.toHaveBeenCalled();
   });
 });

@@ -4,6 +4,7 @@ import { PUSHER_PING, pusherUrl, readPusher } from "../core/kickSocket";
 import type { KickRequest } from "../core/protocol";
 import type { Settings } from "../core/settings";
 import { fetchJson } from "./http";
+import type { Live } from "./infoLine";
 import { Session } from "./session";
 import { LiveSocket } from "./socket";
 
@@ -26,6 +27,7 @@ function randomId(): string {
 /** Everything that belongs to one open Kick chat. */
 export class KickSession extends Session<KickEvent> {
   private channelId = "";
+  private slug = "";
   private socket?: LiveSocket;
   private joinTimer = 0;
   private retryTimer = 0;
@@ -64,6 +66,7 @@ export class KickSession extends Session<KickEvent> {
     if (!info?.id || !roomId) return this.notice(this.t("noChannel", this.channel));
 
     this.channelId = String(info.id);
+    this.slug = String(info.slug ?? this.channel);
     const chat = this.chat as KickChat;
     chat.modes = modesOfChannel(info.chatroom);
     chat.loadSubscriberBadges(info.subscriber_badges);
@@ -91,6 +94,12 @@ export class KickSession extends Session<KickEvent> {
       onDrop: () => this.dropped(socket.lastDataAt),
     });
     this.socket = socket;
+  }
+
+  async loadLive(): Promise<Live | null | undefined> {
+    if (!this.slug) return undefined;
+    const stream = (await fetchJson(`https://kick.com/api/v2/channels/${encodeURIComponent(this.slug)}/livestream`))?.data;
+    return stream ? { viewers: Number(stream.viewers) || 0, startedAt: Date.parse(stream.created_at) || 0 } : null;
   }
 
   private async loadHistory(): Promise<void> {

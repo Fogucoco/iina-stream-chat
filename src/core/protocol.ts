@@ -7,6 +7,8 @@ export interface ToPage {
   /** The answer to `readAccount`. */
   account: { json: string };
   accountNotSaved: Record<string, never>;
+  /** Seconds that the user has watched a channel, such as "twitch/name". */
+  watched: { channel: string; session: number; total: number };
   playback: { playing: boolean; channel: ChannelRef | null };
   macosTheme: { dark: boolean };
   /** The answer to `kick`, or null if the request failed. */
@@ -18,6 +20,8 @@ export interface ToMain {
   ready: Record<string, never>;
   visible: { visible: boolean };
   openUrl: { url: string };
+  /** The channel whose chat is open, or an empty string. */
+  channel: { id: string };
   settings: { json: string };
   saveAccount: { json: string };
   readAccount: Record<string, never>;
@@ -30,6 +34,9 @@ export interface ToMain {
 export type KickRequest =
   | { request: "connection"; clientId: string }
   | { request: "history"; channelId: string };
+
+export const channelId = (channel: ChannelRef | null) =>
+  channel ? `${channel.platform}/${channel.name.toLowerCase()}` : "";
 
 export function channelUrl({ platform, name }: ChannelRef): string {
   return platform === "twitch" ? `https://www.twitch.tv/${name}` : `https://kick.com/${name}`;

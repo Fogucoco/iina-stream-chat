@@ -19,6 +19,7 @@
         <svg viewBox="0 0 16 16"><path d="M2 4.5h7M13 4.5h1M2 11.5h1M7 11.5h7" /><circle cx="11" cy="4.5" r="2" /><circle cx="5" cy="11.5" r="2" /></svg>
       </button>
     </header>
+    <div id="info" hidden></div>
     <div id="hint">
       <span data-text="edgeHint"></span>
       <button id="hintClose" type="button" data-text="gotIt"></button>
@@ -37,12 +38,20 @@
         <button id="jump" type="button" data-text="jumpToBottom" hidden></button>
         <form id="compose" hidden>
           <div id="suggestions" hidden></div>
+          <div id="emoteMenu" hidden>
+            <input id="emoteSearch" type="text" autocomplete="off" spellcheck="false" />
+            <div id="emoteTabs"></div>
+            <div id="emoteList"></div>
+          </div>
           <div id="replying" hidden>
             <span id="replyingText"></span>
             <button id="replyCancel" type="button" data-title="cancel">×</button>
           </div>
           <div id="box">
             <textarea id="message" rows="1" spellcheck="false"></textarea>
+            <button id="emoteButton" type="button" data-title="emoteMenu">
+              <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" /><path d="M5.5 9.5c1 2 4 2 5 0M6 6v.5M10 6v.5" /></svg>
+            </button>
             <button type="submit" data-title="send">
               <svg viewBox="0 0 16 16"><path d="M2.5 3l11 5-11 5 1.5-5zM4 8h5" /></svg>
             </button>

@@ -65,6 +65,9 @@ button:hover { border-color: var(--muted); }
 #bar button:hover, #bar button.active { background: var(--control); }
 #bar svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
 
+#info { display: flex; flex-wrap: wrap; gap: 0 12px; padding: 3px 10px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+#info .viewers::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: #eb0400; }
+
 #hint { display: flex; align-items: center; gap: 8px; padding: 8px; background: var(--control); border-bottom: 1px solid var(--border); }
 #hint span { flex: 1; }
 #hint button { white-space: nowrap; }
@@ -175,6 +178,31 @@ button:hover { border-color: var(--muted); }
 #suggestions > div { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 2px 8px; overflow-wrap: anywhere; }
 #suggestions > .selected { background: color-mix(in srgb, var(--accent) 45%, transparent); }
 #suggestions img { width: 24px; height: 24px; object-fit: contain; }
+
+#emoteButton.active { border-color: var(--accent); }
+#emoteMenu {
+  position: absolute;
+  bottom: 100%;
+  left: 8px;
+  right: 8px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: min(380px, 60vh);
+  padding: 8px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+#emoteTabs { display: flex; gap: 6px; }
+#emoteTabs button { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#emoteTabs .active { border-color: var(--accent); }
+#emoteList { flex: 1; min-height: 0; overflow: hidden auto; color: var(--muted); }
+#emoteList h3 { margin: 8px 0 4px; font-size: 12px; }
+#emoteList button { min-width: 36px; height: 36px; padding: 2px; border-color: transparent; background: none; vertical-align: top; }
+#emoteList button:hover { background: var(--control); }
+#emoteList img { display: block; min-width: 28px; max-width: 110px; height: 28px; margin: auto; object-fit: contain; }
 
 #settings p { margin: 0 0 6px; }
 .code { font: bold 20px ui-monospace, monospace; letter-spacing: 2px; user-select: text; -webkit-user-select: text; }

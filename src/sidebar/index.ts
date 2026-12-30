@@ -1,11 +1,15 @@
 import { unpack, type Packed } from "../core/bridge";
 import { channelFromInput, type ChannelRef } from "../core/channel";
-import { languageOf, translator, type TextKey, type Translate } from "../core/i18n";
-import { channelUrl, type KickRequest, type ToMain, type ToPage } from "../core/protocol";
+import { emoteGroups } from "../core/emoteGroups";
+import { languageOf, translator, type Language, type TextKey, type Translate } from "../core/i18n";
+import { channelId, channelUrl, type KickRequest, type ToMain, type ToPage } from "../core/protocol";
 import { parseSettings, type Settings } from "../core/settings";
 import { TwitchAccount } from "./account";
 import { AccountPanel } from "./accountPanel";
 import { Composer } from "./composer";
+import { EmoteMenu } from "./emoteMenu";
+import { InfoLine } from "./infoLine";
+import { keepKeyboardInFields } from "./keyboard";
 import { KickSession, type AskKick } from "./kickSession";
 import { buildRow } from "./rows";
 import { SettingsPanel } from "./settingsPanel";
@@ -53,6 +57,9 @@ const readAccount = () =>
   });
 
 const MACOS_THEME_INTERVAL_MS = 5000;
+/** As in Chatterino. */
+const LIVE_INTERVAL_MS = 30_000;
+const LIVE_RETRY_MS = 2000;
 
 class App {
   private macosDark: boolean | null = null;
@@ -66,8 +73,11 @@ class App {
   private readonly account: TwitchAccount;
   private readonly accountPanel: AccountPanel;
   private readonly composer: Composer;
+  private readonly emoteMenu: EmoteMenu;
+  private readonly info: InfoLine;
+  private liveTimer = 0;
 
-  constructor(private readonly t: Translate, private settings: Settings, account: string) {
+  constructor(private readonly t: Translate, private settings: Settings, account: string, language: Language) {
     const openUrl = (url: string) => post("openUrl", { url });
     this.account = new TwitchAccount(account, {
       save: (json) => post("saveAccount", { json }),
@@ -81,8 +91,15 @@ class App {
       send: (text, replyTo) => void this.twitch?.send(text, replyTo),
       emotes: () => this.session?.emotes.usable(this.account.user?.id ?? "") ?? new Map(),
       chatters: () => this.chatters(),
-      onFocus: () => void this.twitch?.loadOwnEmotes(),
+      onFocus: () => this.loadOwnEmotes(),
     });
+    this.emoteMenu = new EmoteMenu(t, {
+      groups: (tab, search) => (this.session ? emoteGroups(this.session.emotes, tab, search, this.account.user?.id ?? "") : []),
+      choose: (name) => this.composer.insertWord(name),
+      onOpen: () => this.loadOwnEmotes(),
+    });
+    this.info = new InfoLine(byId("info"), t, language);
+    keepKeyboardInFields();
     this.view = new ChatView(
       byId("chat"),
       () => this.session?.store.messages.filter((message) => !this.session!.chat.isHidden(message)) ?? [],
@@ -125,6 +142,36 @@ class App {
     return !owner || people.some(({ login }) => login === owner) ? people : [...people, { login: owner, name: this.channel!.name }];
   }
 
+  private loadOwnEmotes(): void {
+    void this.twitch?.loadOwnEmotes().then(() => this.emoteMenu.refresh());
+  }
+
+  /** Asks for viewers and duration, now and then regularly while the page is visible. */
+  async updateLive(): Promise<void> {
+    clearTimeout(this.liveTimer);
+    const { session } = this;
+    if (!session || document.hidden) return;
+    let delay = LIVE_INTERVAL_MS;
+    try {
+      const live = await session.loadLive();
+      if (session !== this.session) return;
+      // Right after opening, the channel's id is not known yet.
+      if (live === undefined && (session !== this.twitch || this.account.user)) delay = LIVE_RETRY_MS;
+      this.info.live = live ?? null;
+    } catch {
+      // Keep the last numbers until the next try.
+    }
+    if (session !== this.session) return;
+    this.info.draw();
+    clearTimeout(this.liveTimer);
+    this.liveTimer = window.setTimeout(() => void this.updateLive(), delay);
+  }
+
+  watched({ channel, session, total }: ToPage["watched"]): void {
+    this.info.watched = channel && channel === channelId(this.channel) ? { session, total } : null;
+    this.info.draw();
+  }
+
   private accountChanged(user: boolean): void {
     this.accountPanel.update();
     if (!user) return;
@@ -132,6 +179,7 @@ class App {
     this.composer.clear();
     this.view.reset();
     this.update();
+    void this.updateLive();
   }
 
   accountNotSaved(): void {
@@ -235,6 +283,11 @@ class App {
         ? new TwitchSession(channel.name, this.settings, this.t, onChange, this.account)
         : new KickSession(channel.name, this.settings, this.t, onChange, askKick);
       this.composer.clear();
+      this.emoteMenu.close();
+      this.info.live = this.info.watched = null;
+      this.info.draw();
+      post("channel", { id: channelId(channel) });
+      void this.updateLive();
       this.view.toBottom();
       this.view.reset();
     }
@@ -254,6 +307,7 @@ class App {
     byId("notice").textContent = this.choosing ? "" : t(this.playing ? "notDetected" : "waiting");
     byId("hint").hidden = this.settings.edgeHintSeen;
     this.composer.show(this.canWrite);
+    if (!this.canWrite) this.emoteMenu.close();
     this.view.invalidate();
   }
 }
@@ -262,17 +316,19 @@ let app: App | null = null;
 listen("init", ({ language, settings, account }) => {
   if (app) return;
   document.documentElement.lang = languageOf(language);
-  app = new App(translator(languageOf(language)), parseSettings(settings), account);
+  app = new App(translator(languageOf(language)), parseSettings(settings), account, languageOf(language));
 });
 listen("playback", (state) => app?.playback(state));
 listen("kickAnswer", ({ id, json }) => kickRequests.get(id)?.(json));
 listen("account", ({ json }) => accountRead?.(json));
 listen("accountNotSaved", () => app?.accountNotSaved());
+listen("watched", (state) => app?.watched(state));
 listen("macosTheme", ({ dark }) => app?.macosTheme(dark));
 
 const reportVisible = () => {
   post("visible", { visible: !document.hidden });
   app?.askMacosTheme();
+  void app?.updateLive();
 };
 document.addEventListener("visibilitychange", reportVisible);
 reportVisible();

@@ -1,5 +1,6 @@
 // Ported from Chatterino7 (providers/bttv, providers/ffz, providers/seventv). See THIRD_PARTY.md.
 import { CheerStore } from "./cheers";
+import type { NativeSet } from "./emoteGroups";
 
 export type EmoteProvider = "Twitch" | "Kick" | "BetterTTV" | "FrankerFaceZ" | "7TV";
 export type EmoteScope = "Global" | "Channel" | "Shared" | "Personal" | "";
@@ -180,8 +181,8 @@ export const parseSeventvSet = (json: any, scope: EmoteScope): EmoteMap =>
 export class EmoteStore {
   global = { ffz: new Map() as EmoteMap, bttv: new Map() as EmoteMap, seventv: new Map() as EmoteMap };
   channel = { ffz: new Map() as EmoteMap, bttv: new Map() as EmoteMap, seventv: new Map() as EmoteMap };
-  /** Twitch emotes that the user may send. Only for completion: Twitch marks those in messages itself. */
-  native: EmoteMap = new Map();
+  /** Twitch emotes that the user may send. Only for writing: Twitch marks those in messages itself. */
+  nativeSets: NativeSet[] = [];
   readonly cheers = new CheerStore();
   /** Personal 7TV sets by set id, and the ids of the sets each user has. */
   readonly personalSets = new Map<string, EmoteMap>();
@@ -199,7 +200,7 @@ export class EmoteStore {
     const personal = (this.personalUsers.get(userId) ?? []).flatMap((id) => this.personalSets.get(id) ?? []);
     const all: EmoteMap = new Map();
     for (const map of [
-      this.native, ...personal, channel.ffz, channel.bttv, channel.seventv, global.ffz, global.bttv, global.seventv,
+      ...this.nativeSets.map(({ emotes }) => toMap(emotes)), ...personal, channel.ffz, channel.bttv, channel.seventv, global.ffz, global.bttv, global.seventv,
     ]) {
       for (const [name, emote] of map) if (!all.has(name)) all.set(name, emote);
     }

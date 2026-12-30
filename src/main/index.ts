@@ -1,8 +1,9 @@
 import { pack } from "../core/bridge";
 import { channelFromPlayback } from "../core/channel";
 import { languageOf, translator } from "../core/i18n";
-import type { KickRequest, ToMain, ToPage } from "../core/protocol";
+import { channelId, type KickRequest, type ToMain, type ToPage } from "../core/protocol";
 import { parseSettings } from "../core/settings";
+import { WatchTime } from "./watchTime";
 
 const { core, event, http, menu, mpv, preferences, sidebar, standaloneWindow, utils } = iina;
 
@@ -18,6 +19,9 @@ let themeProbeLoaded = false;
 let hotkey: string | null = null;
 /** The channel for which the chat was already opened by itself, so that closing it sticks. */
 let autoOpened = "";
+/** The channel that the page shows; the user can choose it when the player does not tell it. */
+let shownChannel = "";
+let windowOpen = false;
 
 const post = <K extends keyof ToPage>(name: K, data: ToPage[K]) => sidebar.postMessage(name, pack(data));
 const listen = <K extends keyof ToMain>(name: K, callback: (data: ToMain[K]) => void) =>
@@ -33,13 +37,34 @@ function playback(): ToPage["playback"] {
   return { playing: Boolean(path), channel: channelFromPlayback(path, mpv.getString("script-opts")) };
 }
 
+const watchTime = new WatchTime({
+  read: () => String(preferences.get("watchTimes") ?? "{}"),
+  write: (json, toDisk) => {
+    preferences.set("watchTimes", json);
+    if (toDisk) preferences.sync();
+  },
+  onChange: sendWatched,
+});
+
+function sendWatched(): void {
+  const { channel, session, total } = watchTime;
+  if (pageReady && visible) post("watched", { channel, session, total });
+}
+
+function updateWatching(): void {
+  if (!windowOpen) return;
+  const { playing, channel } = playback();
+  watchTime.setChannel(channelId(channel) || shownChannel);
+  watchTime.setRunning(playing && !mpv.getFlag("pause"));
+}
+
 function sendPlayback(): void {
   if (pageReady) post("playback", playback());
 }
 
 function autoOpen(): void {
   const { channel } = playback();
-  const id = channel ? `${channel.platform}/${channel.name}` : "";
+  const id = channelId(channel);
   if (id === autoOpened) return;
   autoOpened = id;
   if (id && core.window.loaded && parseSettings(savedSettings()).autoOpen) sidebar.show();
@@ -97,7 +122,15 @@ function setUpSidebar(): void {
     post("init", { language, settings: savedSettings(), account: savedAccount() });
     sendPlayback();
   });
-  listen("visible", (data) => (visible = data.visible));
+  listen("visible", (data) => {
+    visible = data.visible;
+    sendWatched();
+  });
+  listen("channel", ({ id }) => {
+    shownChannel = id;
+    updateWatching();
+    sendWatched();
+  });
   listen("openUrl", ({ url }) => {
     if (/^https?:\/\//i.test(url)) utils.open(url);
   });
@@ -131,8 +164,18 @@ function setUpSidebar(): void {
 event.on("iina.window-loaded", setUpSidebar);
 event.on("iina.file-started", sendPlayback);
 event.on("iina.file-loaded", () => {
+  windowOpen = true;
   sendPlayback();
+  updateWatching();
   autoOpen();
+});
+event.on("mpv.pause.changed", updateWatching);
+event.on("mpv.end-file", () => watchTime.setRunning(false));
+event.on("iina.window-will-close", () => {
+  windowOpen = false;
+  watchTime.setRunning(false);
+  // Opening the same stream again starts a new count.
+  watchTime.setChannel("");
 });
 // No menu.forceUpdate() here: IINA is still creating its first player while this script loads, and the
 // call would crash it. IINA builds the menu by itself afterwards.

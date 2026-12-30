@@ -54,6 +54,11 @@ const en = {
   gotIt: "Got it",
   changeChannel: "Change channel",
 
+  viewers: "Viewers",
+  liveFor: "Live {0}", liveForHint: "Time since the stream started",
+  watched: "Watched {0}", watchedHint: "Your time on this stream since you opened it, without pauses",
+  watchedTotal: "Total {0}", watchedTotalHint: "All your time on this channel in IINA",
+
   // Settings.
   appearance: "Appearance",
   look: "Style",
@@ -106,6 +111,8 @@ const en = {
   blocksFailed: "Could not load your Twitch block list. Trying again.",
   messageField: "Send a message", send: "Send", reply: "Reply",
   blockedUser: "[Blocked user]",
+  emoteMenu: "Emotes", searchEmotes: "Search emotes", noEmotes: "No emotes found.",
+  emotes_subs: "Subscriptions", emotes_channel: "Channel", emotes_global: "Global",
   tooLong: "Too long: {0} of {1} characters.",
   tooFast: "You are sending messages too quickly.",
   tooMany: "You are sending too many messages.",
@@ -171,6 +178,11 @@ const ru: typeof en = {
   gotIt: "Понятно",
   changeChannel: "Сменить канал",
 
+  viewers: "Зрители",
+  liveFor: "Эфир {0}", liveForHint: "Сколько идёт стрим",
+  watched: "Смотрю {0}", watchedHint: "Сколько ты смотришь с открытия стрима, без пауз",
+  watchedTotal: "Всего {0}", watchedTotalHint: "Сколько всего ты смотрел этот канал в IINA",
+
   appearance: "Внешний вид",
   look: "Стиль",
   theme: "Тема", themeIina: "Как в IINA", themeMacos: "Как в macOS", themeDark: "Тёмная", themeLight: "Светлая",
@@ -221,6 +233,8 @@ const ru: typeof en = {
   blocksFailed: "Не удалось загрузить чёрный список Twitch. Пробую ещё раз.",
   messageField: "Написать в чат", send: "Отправить", reply: "Ответить",
   blockedUser: "[Заблокированный пользователь]",
+  emoteMenu: "Эмоуты", searchEmotes: "Найти эмоут", noEmotes: "Ничего не найдено.",
+  emotes_subs: "Подписки", emotes_channel: "Канал", emotes_global: "Общие",
   tooLong: "Слишком длинно: {0} из {1} символов.",
   tooFast: "Слишком быстро: подожди секунду между сообщениями.",
   tooMany: "Слишком много сообщений подряд.",
@@ -250,6 +264,12 @@ export function formatDuration(total: number, t: Translate): string {
   const units = t("durationUnits").split(" ");
   const parts = [Math.floor(total / 86400), Math.floor(total / 3600) % 24, Math.floor(total / 60) % 60, total % 60];
   return parts.flatMap((value, i) => (value > 0 ? [`${value}${units[i]}`] : [])).join(" ") || `0${units[3]}`;
+}
+
+/** Formats seconds as "1d 2h 3m", without seconds. */
+export function formatMinutes(seconds: number, t: Translate): string {
+  const minutes = Math.max(0, Math.floor(seconds / 60));
+  return minutes > 0 ? formatDuration(minutes * 60, t) : `0${t("durationUnits").split(" ")[2]}`;
 }
 
 export function formatTime(time: number, format: string): string {
