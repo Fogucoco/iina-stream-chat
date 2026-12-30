@@ -36,7 +36,23 @@ button, input, select, textarea {
   border-color: transparent;
   background: var(--control-image) padding-box, var(--border-image) border-box;
 }
-:where([data-gradients~="background"]) :is(body, #emoteMenu) { background: var(--background-image); }
+:where([data-gradients~="background"]) body { background: var(--background-image); }
+/* IINA draws nothing behind the page but the glass of its sidebar, so a transparent page shows that. */
+:root[data-translucent] body { background: none; }
+:root[data-translucent] body::before, .preview[data-translucent]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--background-image);
+  opacity: var(--background-opacity);
+  pointer-events: none;
+}
+#video { position: fixed; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; }
+/* Larger than the page, because the blur fades out at the edges. The limits of the brightness are also in core/themes.ts. */
+#video img { position: absolute; inset: -60px; width: calc(100% + 120px); height: calc(100% + 120px); filter: blur(40px) saturate(1.6) brightness(0.55); opacity: 0; transition: opacity 2s; }
+[data-brightness="light"] #video img { filter: blur(40px) saturate(1.6) contrast(0.5) brightness(1.5); }
+#video .shown { opacity: 1; }
 :where([data-gradients~="border"]) :is(#bar, .info, #hint, #compose, .themeBar, .themeControls, .demoCompose, .row) { border-image: var(--border-image) 1; }
 button:hover { border-color: var(--muted); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
@@ -124,6 +140,9 @@ button:hover { border-color: var(--muted); }
   pointer-events: none;
 }
 .row.recent::before { background: var(--history); }
+/* A layer in the background's color would be a patch on the glass. */
+[data-translucent] .row.disabled { opacity: 0.4; }
+[data-translucent] .row.disabled::after { content: none; }
 .row.system, .header, .time { color: var(--muted); }
 .header { font-weight: 500; }
 .time { font-size: var(--time-size); font-variant-numeric: tabular-nums; }
@@ -296,6 +315,8 @@ button:hover { border-color: var(--muted); }
 .themeList .marked { background: color-mix(in srgb, var(--accent) 35%, transparent); }
 #settings button:disabled { opacity: 0.5; }
 .preview {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex: 1 1 50%;
   flex-direction: column;
@@ -305,6 +326,9 @@ button:hover { border-color: var(--muted); }
   color: var(--text);
 }
 .preview[data-gradients~="background"] { background: var(--background-image); }
+/* Something to look through, as the preview has no video. */
+.preview[data-translucent] { background: linear-gradient(150deg, #2c5364, #4a3c5e 45%, #7a4a3c); }
+.preview[data-translucent][data-brightness="light"] { background: linear-gradient(150deg, #b9d6e2, #d3c8e2 45%, #ecd0c2); }
 /* Only the messages scroll, so that the gradient stays in place. */
 .preview .messages { flex: 1 1 auto; min-height: 0; overflow: hidden auto; }
 .preview .row { cursor: pointer; }

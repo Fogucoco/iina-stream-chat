@@ -22,6 +22,10 @@ export type ThemeColors = Record<MainColor, string> & Partial<Record<ExtraColor,
   nameContrast?: number;
   /** The plain color with the same key is then the stop that is hardest to read, for places that cannot show a gradient. */
   gradients?: Partial<Record<ColorKey, Gradient>>;
+  /** Percent. Behind the background lies the glass of IINA's sidebar. */
+  transparency?: number;
+  /** Puts the blurred colors of the stream between the background and the glass. */
+  video?: boolean;
 };
 /** Everything with a color of its own in the editor. */
 export const COLOR_KEYS = [...MAIN_COLORS, ...EXTRA_COLORS, "names"] as const;
@@ -73,6 +77,7 @@ export type Mode = (typeof MODES)[number];
 export const SPACING_LIMITS = [0, 20] as const;
 /** 1 changes nothing. */
 export const NAME_CONTRAST_LIMITS = [1, 7] as const;
+export const TRANSPARENCY_LIMITS = [0, 100] as const;
 export const ANGLE_LIMITS = [0, 360] as const;
 export const STOP_LIMITS = [2, 3] as const;
 
@@ -105,6 +110,12 @@ function middle(id: string, name: string, colors: AllColors): Theme {
   const both: ThemeColors = { ...colors, nameContrast: 3.5 };
   return { id, name, colors: { dark: both, light: both }, modes: [...MODES], layout: LAYOUTS.system };
 }
+
+/** The same in both modes. */
+const VIDEO_COLORS: ThemeColors = {
+  background: "#101014", text: "#ffffff", accent: "#a9d0ff", muted: "#d6d7dc", link: "#b5d7ff",
+  nameContrast: 3.5, transparency: 55, video: true,
+};
 
 /** Light text on a gradient, the same in both modes. The buttons and lines let the gradient through. */
 function gradient(id: string, name: string, angle: number, stops: string[], text: string, accent: string, muted: string): Theme {
@@ -252,6 +263,14 @@ export const BUILT_IN_THEMES: Theme[] = [
   gradient("aurora", "Aurora", 160, ["#0b1f2e", "#17595a", "#403f78"], "#f2fffc", "#8ff5d6", "#c5dfe0"),
   gradient("dusk", "Dusk", 170, ["#1c2748", "#4d3f73", "#87496a"], "#fff8fc", "#ffcadf", "#e2d5e6"),
   gradient("sunset", "Sunset", 170, ["#3f2350", "#7d3654", "#99493c"], "#fff9f4", "#ffd6a8", "#f0dcd8"),
+  {
+    id: "liquid-glass", name: "Liquid Glass", modes: [...MODES], layout: LAYOUTS.system,
+    colors: {
+      dark: { background: "#1c1c1e", text: "#ffffff", accent: "#409cff", muted: "#dcdce1", link: "#b9dcff", nameContrast: 3.5, transparency: 100 },
+      light: { background: "#ffffff", text: "#1d1d1f", accent: "#007aff", muted: "#45454a", link: "#00469c", nameContrast: 3.5, transparency: 100 },
+    },
+  },
+  { id: "video", name: "Video", colors: { dark: VIDEO_COLORS, light: VIDEO_COLORS }, modes: [...MODES], layout: LAYOUTS.system },
 ];
 
 const BASIC_COLORS: Record<Mode, ThemeColors> = {
@@ -303,16 +322,28 @@ function represent(colors: ThemeColors): ThemeColors {
 export const brightnessOf = ({ background }: ThemeColors): Mode =>
   contrast(background, "#ffffff") >= contrast(background, "#000000") ? "dark" : "light";
 
+/**
+ * What text has to be readable on. Behind a transparent background it is a guess for the glass, and for
+ * the video the brightest or darkest color that the filter in the style sheet lets through.
+ */
+export function surfaceOf(colors: ThemeColors): string {
+  const { background, transparency = 0, video } = colors;
+  const dark = brightnessOf(colors) === "dark";
+  const behind = video ? (dark ? "#8c8c8c" : "#606060") : dark ? "#5a5a5e" : "#c8c8cc";
+  return mix(background, behind, transparency / 100);
+}
+
 /** A color from the chat, such as that of a user, changed until it can be read on the theme's background. */
 export function chatColor(hex: string, colors: ThemeColors): string {
-  const { background, nameContrast = 1 } = colors;
+  const { nameContrast = 1 } = colors;
+  const surface = surfaceOf(colors);
   const brightness = brightnessOf(colors);
   const color = readableColor(hex, brightness);
   if (!parseColor(color)) return color;
   const target = brightness === "dark" ? "#ffffff" : "#000000";
   for (let step = 0; step < 20; step++) {
     const next = mix(color, target, step / 20);
-    if (contrast(next, background) >= nameContrast) return next;
+    if (contrast(next, surface) >= nameContrast) return next;
   }
   return target;
 }
@@ -324,7 +355,7 @@ export const nameColor = (hex: string, colors: ThemeColors): string => colors.na
 export const colorsFor = (theme: Theme, mode: Mode): ThemeColors =>
   theme.colors[theme.modes.includes(mode) ? mode : (theme.modes[0] ?? mode)];
 
-export function resolveColors({ names: _, nameContrast: __, gradients: ___, ...colors }: ThemeColors): AllColors {
+export function resolveColors({ names: _, nameContrast: __, gradients: ___, transparency: ____, video: _____, ...colors }: ThemeColors): AllColors {
   const { background, text, accent } = colors;
   let link = accent;
   for (let share = 0.1; contrast(link, background) < READABLE_CONTRAST && share < 1; share += 0.1) link = mix(accent, text, share);
@@ -381,9 +412,9 @@ export function colorImage(colors: ThemeColors, key: ColorKey, plain = colors[ke
 /** CSS properties for the element that shows the theme; everything inside follows them. */
 export function themeStyle(chosen: ThemeColors, layout: ThemeLayout, fontSize: number): Record<string, string> {
   const colors = resolveColors(chosen);
-  const { gradients = {} } = chosen;
+  const { gradients = {}, transparency = 0 } = chosen;
   // A gradient shows through what has no color of its own, but not where a border's gradient lies below.
-  if (gradients.background && !gradients.border && !gradients.accent) {
+  if ((gradients.background || transparency) && !gradients.border && !gradients.accent) {
     if (!chosen.control) colors.control = `${colors.text}1f`;
     if (!chosen.border) colors.border = `${colors.text}33`;
   }
@@ -391,6 +422,7 @@ export function themeStyle(chosen: ThemeColors, layout: ThemeLayout, fontSize: n
     "color-scheme": brightnessOf(chosen),
     ...Object.fromEntries([...MAIN_COLORS, ...EXTRA_COLORS].map((key) => [`--${key}-image`, colorImage(chosen, key, colors[key])])),
     ...Object.fromEntries(Object.entries(colors).map(([key, value]) => [`--${key}`, value])),
+    "--background-opacity": String(1 - transparency / 100),
     "--overlay": `${colors.background}99`,
     "--chat-font": fontStack(layout.font),
     "--chat-size": `${fontSize}px`,
@@ -444,6 +476,8 @@ function parseColors(value: any): ThemeColors | null {
   const [min, max] = NAME_CONTRAST_LIMITS;
   if (value?.nameContrast > min && Number.isFinite(value.nameContrast)) colors.nameContrast = Math.min(max, value.nameContrast);
   if (Object.keys(gradients).length) colors.gradients = gradients;
+  if (value?.transparency > 0 && Number.isFinite(value.transparency)) colors.transparency = Math.min(TRANSPARENCY_LIMITS[1], value.transparency);
+  if (value?.video === true) colors.video = true;
   return MAIN_COLORS.every((key) => colors[key]) ? represent(colors as ThemeColors) : null;
 }
 

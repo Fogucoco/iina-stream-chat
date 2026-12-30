@@ -2,7 +2,7 @@ import type { TextKey, Translate } from "../core/i18n";
 import type { Settings } from "../core/settings";
 import {
   ANGLE_LIMITS, BUILT_IN_THEMES, contrast, copyTheme, DEFAULT_THEME, EXTRA_COLORS, exportTheme, findTheme, mergeThemes, NAME_CONTRAST_LIMITS, SPACING_LIMITS, MAIN_COLORS,
-  MODES, newTheme, parseColor, READABLE_CONTRAST, readTheme, resolveColors, STOP_LIMITS, suggestGradient, withColor, withGradient,
+  MODES, newTheme, parseColor, READABLE_CONTRAST, readTheme, resolveColors, STOP_LIMITS, suggestGradient, surfaceOf, TRANSPARENCY_LIMITS, withColor, withGradient,
   type ColorKey, type Gradient, type Mode, type Theme, type ThemeColors, type ThemeLayout,
 } from "../core/themes";
 import { confirmButton, copyButton, make, pageBar } from "./dom";
@@ -235,8 +235,8 @@ export class ThemePanel {
     const updates: (() => void)[] = [];
     const update = () => {
       for (const one of updates) one();
-      const { background, text } = this.theme.colors[this.mode];
-      warning.textContent = contrast(background, text) < READABLE_CONTRAST ? t("lowContrast") : "";
+      const colors = this.theme.colors[this.mode];
+      warning.textContent = contrast(surfaceOf(colors), colors.text) < READABLE_CONTRAST ? t("lowContrast") : "";
     };
 
     const row = (key: ColorKey): HTMLElement => {
@@ -314,11 +314,34 @@ export class ThemePanel {
     });
     updates.push(nameContrast.update);
 
+    const setBackground = (part: Partial<ThemeColors>) => {
+      const next = { ...this.theme.colors[this.mode], ...part };
+      if (!next.transparency) delete next.transparency;
+      if (!next.video) delete next.video;
+      this.edit({ colors: { ...this.theme.colors, [this.mode]: next } });
+      update();
+    };
+    const transparency = this.slider("transparency", TRANSPARENCY_LIMITS, 5, () => this.theme.colors[this.mode].transparency ?? 0,
+      (value) => setBackground({ transparency: value }));
+    const video = make("input", { type: "checkbox" });
+    video.onchange = () => setBackground({ video: video.checked });
+    updates.push(transparency.update, () => {
+      const colors = this.theme.colors[this.mode];
+      video.checked = Boolean(colors.video);
+      // Nothing of it would be seen.
+      video.disabled = !colors.transparency;
+    });
+    const [backgroundKey, ...otherKeys] = MAIN_COLORS;
+
     this.updateColors = update;
     const section = make("details", {},
       make("summary", { textContent: t("colors") }),
       make("p", { className: "hint", textContent: t("previewHint") }),
-      ...MAIN_COLORS.map(row),
+      row(backgroundKey),
+      transparency.element,
+      make("label", { className: "check" }, video, t("videoColors")),
+      make("p", { className: "hint", textContent: t("transparencyHint") }),
+      ...otherKeys.map(row),
       warning,
       ...EXTRA_COLORS.map(row),
       row("names"),

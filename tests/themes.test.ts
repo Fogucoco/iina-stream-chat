@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, parseSettings } from "../src/core/settings";
 import {
-  brightnessOf, BUILT_IN_THEMES, chatColor, COLOR_KEYS, colorsFor, contrast, copyTheme, exportTheme, findTheme, mergeThemes, MODES, nameColor, newTheme, suggestGradient, withGradient, parseColor, parseTheme,
+  brightnessOf, BUILT_IN_THEMES, chatColor, COLOR_KEYS, colorsFor, contrast, copyTheme, exportTheme, findTheme, mergeThemes, MODES, nameColor, newTheme, suggestGradient, surfaceOf, withGradient, parseColor, parseTheme,
   readTheme, resolveColors, themesFor, themeStyle, withColor,
 } from "../src/core/themes";
 
 const twitch = findTheme("twitch", [])!;
 
-const GRADIENTS = ["deep-sage", "charcoal", "ocean", "aurora", "dusk", "sunset"];
+const GRADIENTS = ["deep-sage", "charcoal", "ocean", "aurora", "dusk", "sunset", "video"];
 const MIDDLE = ["slate", "sage", "mocha", ...GRADIENTS];
 
 describe("themes", () => {
@@ -145,6 +145,20 @@ describe("themes", () => {
     for (const bad of [null, 5, { stops: ["#000000"] }, { stops: ["#000000", "url(x)"] }]) expect(read(bad)).toBeUndefined();
     expect(read({ stops: ["#000", "#111", "#222", "#333"], angle: 999 })).toEqual({ background: { stops: ["#000000", "#111111", "#222222"], angle: 360 } });
     expect(read({ stops: ["#000", "#111"], angle: "x);" })!.background!.angle).toBe(180);
+  });
+
+  it("keeps text readable on what shows through a transparent background", () => {
+    for (const id of ["liquid-glass", "video"]) {
+      for (const mode of MODES) {
+        const colors = findTheme(id, [])!.colors[mode];
+        for (const key of ["text", "muted", "link"] as const) expect(contrast(colors[key]!, surfaceOf(colors))).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(nameColor("#0000FF", colors), surfaceOf(colors))).toBeGreaterThanOrEqual(3.5);
+        expect(readTheme(JSON.stringify({ ...twitch, colors: { [mode]: colors } }))!.colors[mode]).toEqual(colors);
+      }
+    }
+    expect(surfaceOf(twitch.colors.dark)).toBe(twitch.colors.dark.background);
+    const bad = parseTheme({ ...twitch, colors: { dark: { ...twitch.colors.dark, transparency: "50", video: 1 } } })!.colors.dark;
+    expect([bad.transparency, bad.video]).toEqual([undefined, undefined]);
   });
 
   it("reads colors", () => {

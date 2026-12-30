@@ -108,6 +108,10 @@ export class KickSession extends Session<KickEvent> {
     this.socket = socket;
   }
 
+  get pictureUrl(): string {
+    return this.channelId && `https://web.kick.com/api/v1/channels/${this.channelId}/thumbnail.jpeg?height=160`;
+  }
+
   async loadLive(): Promise<Live | null | undefined> {
     if (!this.slug) return undefined;
     const stream = (await fetchJson(`https://kick.com/api/v2/channels/${encodeURIComponent(this.slug)}/livestream`))?.data;

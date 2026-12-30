@@ -1,6 +1,6 @@
 import type { Translate } from "../core/i18n";
 import type { Settings } from "../core/settings";
-import { brightnessOf, COLOR_KEYS, themeStyle, type ThemeColors, type ThemeLayout } from "../core/themes";
+import { brightnessOf, COLOR_KEYS, surfaceOf, themeStyle, type ThemeColors, type ThemeLayout } from "../core/themes";
 import { demoFrame, demoRows } from "./demo";
 import { make } from "./dom";
 
@@ -8,6 +8,8 @@ export function applyTheme(element: HTMLElement, colors: ThemeColors, layout: Th
   for (const [name, value] of Object.entries(themeStyle(colors, layout, fontSize))) element.style.setProperty(name, value);
   // The style sheet treats these colors differently.
   element.dataset.gradients = COLOR_KEYS.filter((key) => colors.gradients?.[key]).join(" ");
+  element.toggleAttribute("data-translucent", Boolean(colors.transparency));
+  element.dataset.brightness = brightnessOf(colors);
 }
 
 /** Short messages that show every color: emotes, a link, highlights and an announcement. */
@@ -24,8 +26,8 @@ export class ThemePreview {
   show(colors: ThemeColors, layout: ThemeLayout, settings: Settings): void {
     applyTheme(this.element, colors, layout, settings.chatFontSize);
     // Only names need new rows; everything else follows the CSS properties.
-    const { names, nameContrast, background } = colors;
-    const state = JSON.stringify([brightnessOf(colors), names, nameContrast, nameContrast && background, colors.gradients?.names]);
+    const { names, nameContrast } = colors;
+    const state = JSON.stringify([brightnessOf(colors), names, nameContrast, nameContrast && surfaceOf(colors), colors.gradients?.names]);
     if (state === this.drawn) return;
     this.drawn = state;
     const { scrollTop } = this;

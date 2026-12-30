@@ -183,6 +183,10 @@ export class TwitchSession extends Session<IrcMessage> {
     void load("bits/cheermotes", { broadcaster_id: roomId }, (json) => this.emotes.cheers.load(json));
   }
 
+  get pictureUrl(): string {
+    return `https://static-cdn.jtvnw.net/previews-ttv/live_user_${encodeURIComponent(this.channel.toLowerCase())}-80x45.jpg`;
+  }
+
   /** Twitch tells it only to logged-in users. */
   async loadLive(): Promise<Live | null | undefined> {
     const { roomId } = this.chat as TwitchChat;

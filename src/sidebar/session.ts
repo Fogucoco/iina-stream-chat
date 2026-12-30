@@ -95,6 +95,9 @@ export abstract class Session<Event> implements LiveEvents {
   abstract loadOwnEmotes(): Promise<void>;
 
   /** Null if the stream is off, undefined if there is no way to know. */
+  /** The small picture that the site shows for the stream; empty while its address is unknown. */
+  abstract get pictureUrl(): string;
+
   abstract loadLive(): Promise<Live | null | undefined>;
 
   protected abstract loadMissed(after: number, before: number): Promise<Event[]>;

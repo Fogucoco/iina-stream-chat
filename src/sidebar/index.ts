@@ -21,6 +21,7 @@ import { StatsPanel } from "./statsPanel";
 import { ThemePanel } from "./themePanel";
 import { applyTheme } from "./themePreview";
 import { TwitchSession } from "./twitchSession";
+import { VideoBackdrop } from "./videoBackdrop";
 import { ChatView } from "./view";
 
 declare const iina: {
@@ -84,6 +85,7 @@ class App {
   private readonly composer: Composer;
   private readonly emoteMenu: EmoteMenu;
   private readonly info: InfoLine;
+  private readonly backdrop = new VideoBackdrop(byId("video"), () => this.session?.pictureUrl ?? "");
   private liveTimer = 0;
 
   constructor(private readonly t: Translate, private settings: Settings, accounts: Record<Platform, string>, language: Language) {
@@ -324,8 +326,14 @@ class App {
 
   private applyLook(): void {
     applyTheme(document.documentElement, this.colors, this.theme.layout, this.settings.chatFontSize);
+    this.updateBackdrop();
     this.view.reset();
     this.askMacosTheme();
+  }
+
+  updateBackdrop(): void {
+    const { video, transparency } = this.colors;
+    this.backdrop.update(Boolean(video && transparency));
   }
 
   playback({ playing, channel }: ToPage["playback"]): void {
@@ -350,6 +358,7 @@ class App {
       this.info.draw();
       post("channel", { id: channelId(channel) });
       void this.updateLive();
+      this.updateBackdrop();
       this.view.toBottom();
       this.view.reset();
     }
@@ -392,6 +401,7 @@ const reportVisible = () => {
   post("visible", { visible: !document.hidden });
   app?.askMacosTheme();
   void app?.updateLive();
+  app?.updateBackdrop();
 };
 document.addEventListener("visibilitychange", reportVisible);
 reportVisible();
