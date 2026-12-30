@@ -5,7 +5,7 @@ const out = "dist/preview";
 
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
-for (const file of ["index.html", "frame.html"]) await cp(`src/preview/${file}`, `${out}/${file}`);
+await cp("src/preview/index.html", `${out}/index.html`);
 await cp("static/sidebar.css", `${out}/sidebar.css`);
 await cp("static/kick", `${out}/kick`, { recursive: true });
-await build({ entryPoints: ["src/preview/frame.ts"], outdir: out, bundle: true, format: "iife", target: "safari16", charset: "utf8" });
+await build({ entryPoints: ["src/preview/page.ts"], outdir: out, bundle: true, format: "iife", target: "safari16", charset: "utf8" });

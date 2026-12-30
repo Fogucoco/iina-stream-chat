@@ -18,7 +18,8 @@ import { KickSession, type AskKick } from "./kickSession";
 import { buildRow } from "./rows";
 import { SettingsPanel } from "./settingsPanel";
 import { StatsPanel } from "./statsPanel";
-import { applyTheme, ThemePanel } from "./themePanel";
+import { ThemePanel } from "./themePanel";
+import { applyTheme } from "./themePreview";
 import { TwitchSession } from "./twitchSession";
 import { ChatView } from "./view";
 

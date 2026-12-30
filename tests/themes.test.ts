@@ -9,12 +9,19 @@ const twitch = findTheme("twitch", [])!;
 
 describe("themes", () => {
   it("has readable built-in themes for both modes", () => {
-    for (const { colors } of BUILT_IN_THEMES) {
+    for (const { id, colors } of BUILT_IN_THEMES) {
       for (const mode of MODES) {
         expect(brightnessOf(colors[mode])).toBe(mode);
         expect(contrast(colors[mode].background, colors[mode].text)).toBeGreaterThan(7);
+        // Chatterino keeps its own colors.
+        if (id === "chatterino") continue;
+        for (const key of ["muted", "link"] as const) expect(contrast(colors[mode].background, colors[mode][key]!)).toBeGreaterThanOrEqual(4.5);
       }
     }
+  });
+
+  it("gives every built-in theme its own id and name", () => {
+    for (const key of ["id", "name"] as const) expect(new Set(BUILT_IN_THEMES.map((theme) => theme[key])).size).toBe(BUILT_IN_THEMES.length);
   });
 
   it("takes the other colors from the main ones once those change", () => {
@@ -93,7 +100,7 @@ describe("themes", () => {
   it("offers a theme only for its versions, but never hides the chosen one", () => {
     const names = (chosen: string, modes: ("dark" | "light")[]) =>
       themesFor("light", [{ ...newTheme("Mine", []), id: "custom-1", modes }], chosen).map(({ name }) => name);
-    expect(names("twitch", ["dark"])).toEqual(["Twitch", "Kick", "Chatterino"]);
+    expect(names("twitch", ["dark"])).toEqual(BUILT_IN_THEMES.map(({ name }) => name));
     expect(names("twitch", ["dark", "light"])).toContain("Mine");
     expect(names("custom-1", ["dark"])).toContain("Mine");
   });

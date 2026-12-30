@@ -1,13 +1,14 @@
 import type { TextKey, Translate } from "../core/i18n";
 import type { Settings } from "../core/settings";
 import {
-  brightnessOf, BUILT_IN_THEMES, contrast, copyTheme, DEFAULT_THEME, EXTRA_COLORS, exportTheme, findTheme, mergeThemes, SPACING_LIMITS, MAIN_COLORS,
-  MODES, newTheme, parseColor, READABLE_CONTRAST, readTheme, resolveColors, themeStyle, withColor,
-  type ExtraColor, type MainColor, type Mode, type Theme, type ThemeColors, type ThemeLayout,
+  BUILT_IN_THEMES, contrast, copyTheme, DEFAULT_THEME, EXTRA_COLORS, exportTheme, findTheme, mergeThemes, SPACING_LIMITS, MAIN_COLORS,
+  MODES, newTheme, parseColor, READABLE_CONTRAST, readTheme, resolveColors, withColor,
+  type ExtraColor, type MainColor, type Mode, type Theme, type ThemeLayout,
 } from "../core/themes";
-import { demoFrame, demoRows } from "./demo";
 import { confirmButton, copyButton, make, pageBar } from "./dom";
 import { FontPicker } from "./fontPicker";
+import { ThemePicker } from "./themePicker";
+import { ThemePreview } from "./themePreview";
 
 interface ThemePanelOptions {
   settings(): Settings;
@@ -21,10 +22,6 @@ const SAVE_DELAY_MS = 400;
 const FLASH_MS = 800;
 const SLOTS = { dark: "darkTheme", light: "lightTheme" } as const;
 const FLAGS = ["inset", "bar", "hover", "smallTime", "dimHistory", "separators", "alternate"] as const;
-
-export function applyTheme(element: HTMLElement, colors: ThemeColors, layout: ThemeLayout, fontSize: number): void {
-  for (const [name, value] of Object.entries(themeStyle(colors, layout, fontSize))) element.style.setProperty(name, value);
-}
 
 /** Which color an element of the preview shows. */
 function colorAt(target: Element): MainColor | ExtraColor | null {
@@ -44,16 +41,16 @@ export class ThemePanel {
   private theme: Theme = BUILT_IN_THEMES[0]!;
   /** The version being edited. */
   private mode: Mode = "dark";
-  private previewBrightness: Mode | null = null;
   private saveTimer = 0;
-  private readonly preview = make("div", { className: "preview" });
+  private readonly preview: ThemePreview;
   private readonly controls = make("div", { className: "themeControls" });
   /** What the user copies to share the theme. */
   private readonly exported = make("textarea", { readOnly: true, spellcheck: false, className: "exported" });
   private readonly title = make("span", { className: "themeName" });
 
   constructor(private readonly root: HTMLElement, private readonly t: Translate, private readonly options: ThemePanelOptions) {
-    this.preview.onclick = (event) => {
+    this.preview = new ThemePreview(t);
+    this.preview.element.onclick = (event) => {
       const key = colorAt(event.target as Element);
       if (key) this.showColor(key);
     };
@@ -63,12 +60,17 @@ export class ThemePanel {
   open(): void {
     const { t, options } = this;
     this.save();
-    this.preview.replaceChildren();
+    this.preview.clear();
     const { themes } = options.settings();
 
-    const source = make("select", {}, ...[...BUILT_IN_THEMES, ...themes].map(({ id, name }) =>
-      make("option", { value: id, textContent: name })));
-    source.setAttribute("aria-label", t("copyTheme"));
+    const source = new ThemePicker(t, {
+      label: t("copyTheme"),
+      themes: [...BUILT_IN_THEMES, ...themes],
+      chosen: DEFAULT_THEME,
+      settings: () => options.settings(),
+      mode: () => options.mode(),
+      choose: () => {},
+    });
 
     this.controls.replaceChildren(
       ...(themes.length ? [make("section", {}, make("h2", { textContent: t("myThemes") }), ...themes.map((theme) =>
@@ -78,8 +80,9 @@ export class ThemePanel {
         make("div", { className: "field" }, t("newThemeHint"),
           this.button("create", () => this.add(newTheme(t("newThemeName"), themes))))),
       make("section", {}, make("h2", { textContent: t("copyTheme") }),
-        make("div", { className: "field" }, source,
-          this.button("copy", () => this.add(copyTheme(findTheme(source.value, themes)!, themes))))),
+        make("div", { className: "field" }, source.toggle,
+          this.button("copy", () => this.add(copyTheme(findTheme(source.value, themes)!, themes)))),
+        source.popup),
       this.import(),
     );
     this.show(t("settings"), () => options.close(), t("themes"), this.controls);
@@ -88,11 +91,10 @@ export class ThemePanel {
   private openEditor(theme: Theme): void {
     this.theme = theme;
     this.mode = theme.modes.includes(this.options.mode()) ? this.options.mode() : theme.modes[0]!;
-    this.previewBrightness = null;
-    this.show(this.t("themes"), () => this.open(), theme.name, this.preview, this.controls);
+    this.show(this.t("themes"), () => this.open(), theme.name, this.preview.element, this.controls);
     this.drawPreview();
     this.drawControls();
-    this.preview.scrollTop = 0;
+    this.preview.element.scrollTop = 0;
   }
 
   private show(backTo: string, goBack: () => void, title: string, ...content: HTMLElement[]): void {
@@ -105,20 +107,13 @@ export class ThemePanel {
   /** Leaves the settings, or goes back to their first page. */
   leave(): void {
     this.save();
-    this.preview.replaceChildren();
+    this.preview.clear();
     this.root.classList.remove("page", "themes");
   }
 
   /** `font` replaces the theme's own one for a look at it. */
   private drawPreview(font = this.theme.layout.font): void {
-    const settings = this.options.settings();
-    const colors = this.theme.colors[this.mode];
-    applyTheme(this.preview, colors, { ...this.theme.layout, font }, settings.chatFontSize);
-    // Only names depend on the brightness; everything else follows the CSS properties.
-    const brightness = brightnessOf(colors);
-    if (brightness === this.previewBrightness) return;
-    this.previewBrightness = brightness;
-    this.preview.replaceChildren(...demoFrame(demoRows(settings, brightness, this.t), this.t));
+    this.preview.show(this.theme.colors[this.mode], { ...this.theme.layout, font }, this.options.settings());
   }
 
   private edit(change: Partial<Theme>): void {

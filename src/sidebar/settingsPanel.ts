@@ -8,6 +8,7 @@ import { themesFor, type Mode } from "../core/themes";
 import type { AllStats } from "../core/watchStats";
 import { confirmButton, copyButton, make } from "./dom";
 import { edgeHelp } from "./edgeHelp";
+import { ThemePicker } from "./themePicker";
 
 type Change = (settings: Settings) => void;
 
@@ -134,8 +135,15 @@ export class SettingsPanel {
   private themes(): HTMLElement[] {
     const { t } = this;
     const theme = (mode: Mode, key: "darkTheme" | "lightTheme") => {
-      const options = themesFor(mode, this.settings.themes, this.settings[key]).map(({ id, name }): [string, string] => [id, name]);
-      return make("label", { className: "field" }, t(key), this.dropdown(options, this.settings[key], (id) => this.set(key, id)));
+      const picker = new ThemePicker(t, {
+        label: t(key),
+        themes: themesFor(mode, this.settings.themes, this.settings[key]),
+        chosen: this.settings[key],
+        settings: () => this.settings,
+        mode: () => mode,
+        choose: (id) => this.set(key, id),
+      });
+      return make("div", {}, make("div", { className: "field" }, t(key), picker.toggle), picker.popup);
     };
     const dark = theme("dark", "darkTheme");
     const light = theme("light", "lightTheme");

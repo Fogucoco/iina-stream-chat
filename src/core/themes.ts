@@ -1,4 +1,5 @@
-// The Chatterino colors come from Chatterino7's Dark and Light themes. See THIRD_PARTY.md.
+// The Chatterino colors come from Chatterino7's Dark and Light themes. Catppuccin, Gruvbox, Solarized and GitHub follow
+// the palettes of those projects, with some colors changed to be easier to read. See THIRD_PARTY.md.
 
 export const MAIN_COLORS = ["background", "text", "accent"] as const;
 /** Follow from the main colors unless the theme sets them. */
@@ -67,13 +68,17 @@ const LAYOUTS = {
     font: "Helvetica Neue", lineHeight: 1.2, spacing: 4, inset: false, bar: false, hover: false,
     smallTime: true, dimHistory: true, separators: false, alternate: false,
   },
+  system: {
+    font: "system", lineHeight: 1.54, spacing: 5, inset: true, bar: true, hover: true,
+    smallTime: false, dimHistory: false, separators: false, alternate: false,
+  },
 } satisfies Record<string, ThemeLayout>;
 
-const builtIn = (id: keyof typeof LAYOUTS, name: string, colors: Record<Mode, Required<ThemeColors>>): Theme =>
-  ({ id, name, colors, modes: [...MODES], layout: LAYOUTS[id] });
+const builtIn = (id: string, name: string, layout: ThemeLayout, colors: Record<Mode, Required<ThemeColors>>): Theme =>
+  ({ id, name, colors, modes: [...MODES], layout });
 
 export const BUILT_IN_THEMES: Theme[] = [
-  builtIn("twitch", "Twitch", {
+  builtIn("twitch", "Twitch", LAYOUTS.twitch, {
     dark: {
       background: "#18181b", text: "#efeff1", accent: "#9147ff",
       muted: "#adadb8", link: "#bf94ff", control: "#2f2f35", border: "#35353b",
@@ -83,7 +88,7 @@ export const BUILT_IN_THEMES: Theme[] = [
       muted: "#53535f", link: "#5c16c5", control: "#efeff1", border: "#dedee3",
     },
   }),
-  builtIn("kick", "Kick", {
+  builtIn("kick", "Kick", LAYOUTS.kick, {
     dark: {
       background: "#090b0f", text: "#ffffff", accent: "#53fc18",
       muted: "#a9adb5", link: "#53fc18", control: "#23272b", border: "#222427",
@@ -94,7 +99,7 @@ export const BUILT_IN_THEMES: Theme[] = [
       muted: "#5b6169", link: "#1f7a00", control: "#eef0f3", border: "#dcdfe4",
     },
   }),
-  builtIn("chatterino", "Chatterino", {
+  builtIn("chatterino", "Chatterino", LAYOUTS.chatterino, {
     dark: {
       background: "#191919", text: "#ffffff", accent: "#00aeef",
       muted: "#8c7f7f", link: "#4286f4", control: "#2b2b2b", border: "#3c3c3c",
@@ -102,6 +107,96 @@ export const BUILT_IN_THEMES: Theme[] = [
     light: {
       background: "#e6e6e6", text: "#000000", accent: "#00aeef",
       muted: "#8c7f7f", link: "#4286f4", control: "#f4f4f4", border: "#bdbdbd",
+    },
+  }),
+  builtIn("catppuccin", "Catppuccin", LAYOUTS.system, {
+    dark: {
+      background: "#1e1e2e", text: "#cdd6f4", accent: "#cba6f7",
+      muted: "#a6adc8", link: "#89b4fa", control: "#313244", border: "#45475a",
+    },
+    light: {
+      background: "#eff1f5", text: "#4c4f69", accent: "#8839ef",
+      muted: "#676a80", link: "#1a5ee6", control: "#dce0e8", border: "#ccd0da",
+    },
+  }),
+  builtIn("gruvbox", "Gruvbox", LAYOUTS.system, {
+    dark: {
+      background: "#282828", text: "#ebdbb2", accent: "#fe8019",
+      muted: "#a89984", link: "#83a598", control: "#3c3836", border: "#504945",
+    },
+    light: {
+      background: "#fbf1c7", text: "#3c3836", accent: "#d65d0e",
+      muted: "#766a5f", link: "#076678", control: "#ebdbb2", border: "#d5c4a1",
+    },
+  }),
+  builtIn("solarized", "Solarized", LAYOUTS.system, {
+    dark: {
+      background: "#002b36", text: "#b5c1c1", accent: "#2aa198",
+      muted: "#839496", link: "#4aa8e8", control: "#073642", border: "#17505e",
+    },
+    light: {
+      background: "#fdf6e3", text: "#43555b", accent: "#2aa198",
+      muted: "#5d727a", link: "#1a6fb0", control: "#eee8d5", border: "#ddd6c1",
+    },
+  }),
+  builtIn("github", "GitHub", LAYOUTS.system, {
+    dark: {
+      background: "#0d1117", text: "#f0f6fc", accent: "#1f6feb",
+      muted: "#9198a1", link: "#4493f8", control: "#212830", border: "#3d444d",
+    },
+    light: {
+      background: "#ffffff", text: "#1f2328", accent: "#1f883d",
+      muted: "#59636e", link: "#0969da", control: "#f6f8fa", border: "#d1d9e0",
+    },
+  }),
+  builtIn("discord", "Discord", LAYOUTS.system, {
+    dark: {
+      background: "#313338", text: "#dbdee1", accent: "#5865f2",
+      muted: "#a3a8b1", link: "#00a8fc", control: "#404249", border: "#4c4f57",
+    },
+    light: {
+      background: "#ffffff", text: "#313338", accent: "#5865f2",
+      muted: "#5c5e66", link: "#006ce7", control: "#ebedef", border: "#d9dbdf",
+    },
+  }),
+  builtIn("youtube", "YouTube", LAYOUTS.system, {
+    dark: {
+      background: "#0f0f0f", text: "#f1f1f1", accent: "#ff0033",
+      muted: "#aaaaaa", link: "#3ea6ff", control: "#272727", border: "#3a3a3a",
+    },
+    light: {
+      background: "#ffffff", text: "#0f0f0f", accent: "#ff0033",
+      muted: "#606060", link: "#065fd4", control: "#f2f2f2", border: "#dddddd",
+    },
+  }),
+  builtIn("contrast", "Contrast", LAYOUTS.system, {
+    dark: {
+      background: "#000000", text: "#ffffff", accent: "#ffd60a",
+      muted: "#c4c4c4", link: "#66b8ff", control: "#1f1f1f", border: "#5a5a5a",
+    },
+    light: {
+      background: "#ffffff", text: "#000000", accent: "#0040dd",
+      muted: "#404040", link: "#0040dd", control: "#ececec", border: "#8a8a8a",
+    },
+  }),
+  builtIn("espresso", "Espresso", { ...LAYOUTS.system, font: "serif" }, {
+    dark: {
+      background: "#211a16", text: "#eadfd3", accent: "#d19a66",
+      muted: "#ab9a8b", link: "#e0b083", control: "#322821", border: "#463930",
+    },
+    light: {
+      background: "#f7f0e6", text: "#3b2c22", accent: "#9c5a2b",
+      muted: "#78665a", link: "#8a4b1f", control: "#ebe0d1", border: "#d9cab7",
+    },
+  }),
+  builtIn("terminal", "Terminal", { ...LAYOUTS.chatterino, font: "mono", bar: true }, {
+    dark: {
+      background: "#050a06", text: "#b8f5c0", accent: "#33ff66",
+      muted: "#6faa7a", link: "#7dffa0", control: "#10210f", border: "#1f3d24",
+    },
+    light: {
+      background: "#f1f5ec", text: "#17331d", accent: "#1b7f3a",
+      muted: "#56705b", link: "#14692e", control: "#e0e8d9", border: "#c5d2bd",
     },
   }),
 ];
@@ -271,7 +366,7 @@ export const copyTheme = (theme: Theme, themes: Theme[]): Theme =>
 
 /** A plain theme to start from. */
 export const newTheme = (name: string, themes: Theme[]): Theme =>
-  copyTheme({ id: "", name, colors: BASIC_COLORS, modes: [...MODES], layout: { ...LAYOUTS.twitch, font: "system" } }, themes);
+  copyTheme({ id: "", name, colors: BASIC_COLORS, modes: [...MODES], layout: LAYOUTS.system }, themes);
 
 /** Includes the id, so that importing the theme again updates it instead of adding a second one. */
 export const exportTheme = (theme: Theme): string => JSON.stringify(theme, null, 2);
