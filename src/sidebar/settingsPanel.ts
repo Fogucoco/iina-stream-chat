@@ -1,8 +1,8 @@
 import { compileRule } from "../core/highlights";
 import type { TextKey, Translate } from "../core/i18n";
 import {
-  clampSetting, DEFAULT_SETTINGS, EVENT_HIGHLIGHTS, exportSettings, HIGHLIGHT_COLOR, LIMITS, readSettings, TIMESTAMP_FORMATS,
-  type PhraseRule, type Settings,
+  clampSetting, EVENT_HIGHLIGHTS, exportSettings, HIGHLIGHT_COLOR, LIMITS, readSettings, RESET_GROUPS, resetSettings,
+  TIMESTAMP_FORMATS, type PhraseRule, type ResetGroup, type Settings,
 } from "../core/settings";
 import { themesFor, type Mode } from "../core/themes";
 import type { WatchStats } from "../core/watchStats";
@@ -39,6 +39,7 @@ export function hotkeyLabel(hotkey: string): string {
 interface WatchTimeOptions {
   open(): void;
   import(stats: WatchStats): void;
+  reset(): void;
 }
 
 export class SettingsPanel {
@@ -109,7 +110,7 @@ export class SettingsPanel {
       section("behavior", this.checkbox("autoOpen", "autoOpen"), this.hotkey()),
       section("stats", this.wide("openStats", () => this.watchTime.open())),
       section("transfer", this.export(), this.import()),
-      this.reset(),
+      section("reset", this.reset()),
     );
   }
 
@@ -318,13 +319,30 @@ export class SettingsPanel {
     return make("details", { className: "import" }, make("summary", { textContent: t("importSettings") }), field, status, themes, times, button);
   }
 
-  /** The user's own themes stay: they are work, not a choice. */
   private reset(): HTMLElement {
-    return confirmButton(this.t("reset"), this.t("resetConfirm"), () => {
-      const { edgeHintSeen, themes } = this.settings;
-      const settings = { ...DEFAULT_SETTINGS, edgeHintSeen, themes };
-      this.onChange(settings);
-      this.render(settings);
-    });
+    const { t } = this;
+    const chosen = new Set<ResetGroup | "stats">();
+    const button = () => {
+      const reset = confirmButton(t("resetChosen"), t("resetConfirm"), () => {
+        const settings = resetSettings(this.settings, [...chosen].filter((group) => group !== "stats"));
+        if (chosen.has("stats")) this.watchTime.reset();
+        this.onChange(settings);
+        this.render(settings);
+        const done = make("p", { className: "hint", textContent: t("resetDone") });
+        this.root.append(done);
+        done.scrollIntoView({ block: "nearest" });
+      });
+      reset.disabled = chosen.size === 0;
+      return reset;
+    };
+    const root = make("div", { className: "reset" });
+    const groups = [...(Object.keys(RESET_GROUPS) as ResetGroup[]), "stats" as const];
+    root.append(...groups.map((group) => this.toggle(t(group), false, (on) => {
+      if (on) chosen.add(group);
+      else chosen.delete(group);
+      // A new button: a click that confirmed another choice must not count for this one.
+      root.lastElementChild!.replaceWith(button());
+    })), button());
+    return root;
   }
 }

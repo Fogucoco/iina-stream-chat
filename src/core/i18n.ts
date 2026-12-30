@@ -128,7 +128,7 @@ const en = {
   behavior: "Behavior",
   autoOpen: "Open the chat when a stream starts",
   hotkey: "Show/hide hotkey", hotkeyNone: "Not set", hotkeyPress: "Press keys…", clear: "Clear",
-  reset: "Reset all settings",
+  reset: "Reset", resetChosen: "Reset", resetDone: "Done, the selected parts have been reset.",
   resetConfirm: "Click again to reset",
 
   // Twitch login and sending.
@@ -286,7 +286,7 @@ const ru: typeof en = {
   behavior: "Поведение",
   autoOpen: "Открывать чат при запуске стрима",
   hotkey: "Клавиша показа чата", hotkeyNone: "Не задана", hotkeyPress: "Нажми клавиши…", clear: "Сбросить",
-  reset: "Сбросить все настройки",
+  reset: "Сброс", resetChosen: "Сбросить", resetDone: "Готово, выбранное сброшено.",
   resetConfirm: "Нажми ещё раз для сброса",
 
   twitchAccount: "Аккаунт Twitch",

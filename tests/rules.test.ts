@@ -3,7 +3,7 @@ import { randomColor, readableColor } from "../src/core/color";
 import { compileRule, makeHighlighter } from "../src/core/highlights";
 import { formatDuration, formatTime, languageOf, translator } from "../src/core/i18n";
 import { makeIgnoreRules } from "../src/core/ignores";
-import { DEFAULT_SETTINGS, exportSettings, parseSettings, readSettings, type EventHighlight, type Settings } from "../src/core/settings";
+import { DEFAULT_SETTINGS, exportSettings, parseSettings, readSettings, RESET_GROUPS, resetSettings, type EventHighlight, type Settings } from "../src/core/settings";
 import { newTheme } from "../src/core/themes";
 
 const rule = { regex: false, caseSensitive: false };
@@ -104,6 +104,21 @@ describe("settings", () => {
   it("keeps saved values", () => {
     const saved = { ...DEFAULT_SETTINGS, chatFontSize: 20, ignorePhrases: [{ ...rule, pattern: "x", block: true, replacement: "" }] };
     expect(parseSettings(JSON.stringify(saved))).toEqual(saved);
+  });
+});
+
+describe("reset", () => {
+  const theme = { ...newTheme("Mine", []), id: "custom-1" };
+  const mine: Settings = { ...DEFAULT_SETTINGS, chatFontSize: 20, autoOpen: true, themes: [theme], darkTheme: theme.id };
+
+  it("covers every setting once", () => {
+    expect([...Object.values(RESET_GROUPS).flat(), "edgeHintSeen"].sort()).toEqual(Object.keys(DEFAULT_SETTINGS).sort());
+  });
+
+  it("changes only the chosen parts", () => {
+    expect(resetSettings(mine, [])).toEqual(mine);
+    expect(resetSettings(mine, ["appearance"])).toEqual({ ...DEFAULT_SETTINGS, autoOpen: true, themes: [theme] });
+    expect(resetSettings(mine, ["myThemes"])).toEqual({ ...mine, themes: [], darkTheme: DEFAULT_SETTINGS.darkTheme });
   });
 });
 

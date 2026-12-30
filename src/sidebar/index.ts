@@ -118,6 +118,7 @@ class App {
           post("askStats", {});
         },
         import: (stats) => post("importStats", { json: JSON.stringify(stats) }),
+        reset: () => post("resetStats", {}),
       });
     this.statsPanel = new StatsPanel(byId("settings"), t, language, {
       close: () => this.showSettings(true),

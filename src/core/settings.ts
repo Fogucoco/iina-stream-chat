@@ -158,6 +158,23 @@ export function parseSettings(json: unknown): Settings {
   return settings;
 }
 
+/** What can be reset separately, named like the parts of the settings page. */
+export const RESET_GROUPS = {
+  appearance: ["theme", "darkTheme", "lightTheme", "chatFontSize", "timestampFormat", "emotes", "animateEmotes"],
+  messages: ["hideDeleted", "hideModerationNotices", "messageLimit", "loadHistory", "historyLimit", "delaySeconds"],
+  highlights: ["eventHighlights", "highlightPhrases", "highlightUsers", "highlightBadges"],
+  ignores: ["ignorePhrases"],
+  behavior: ["autoOpen", "hotkey"],
+  myThemes: ["themes"],
+} as const satisfies Record<string, readonly (keyof Settings)[]>;
+export type ResetGroup = keyof typeof RESET_GROUPS;
+
+export function resetSettings(settings: Settings, groups: readonly ResetGroup[]): Settings {
+  const keys = groups.flatMap((group): readonly (keyof Settings)[] => RESET_GROUPS[group]);
+  // Parsing replaces a deleted theme that was in use.
+  return parseSettings(JSON.stringify({ ...settings, ...Object.fromEntries(keys.map((key) => [key, DEFAULT_SETTINGS[key]])) }));
+}
+
 /** Settings as text to share or keep. The Twitch login is not among them. */
 export function exportSettings(settings: Settings, withThemes: boolean, watchTime: WatchStats | null): string {
   const { themes, edgeHintSeen: _, ...rest } = settings;

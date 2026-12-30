@@ -235,6 +235,7 @@ button:hover { border-color: var(--muted); }
 .flags { display: flex; flex-wrap: wrap; gap: 0 12px; flex-basis: 100%; }
 .wide { width: 100%; margin: 6px 0; }
 .danger { width: 100%; margin-top: 20px; }
+.reset .danger { margin: 6px 0; }
 .danger.armed, .danger.armed:hover { border-color: #c62828; background: #c62828; color: #fff; }
 .danger:disabled { opacity: 0.6; }
 
