@@ -2,6 +2,9 @@
 
 Live Twitch and Kick chat in [IINA](https://iina.io)'s sidebar: beside the video, never over it.
 
+> [!NOTE]
+> This plugin is entirely vibe-coded. Contributions are welcome. There are no specific rules for them, so just follow common best practices.
+
 - **No login needed to read.** Add one to write in chat.
 - **Emotes:** Twitch, Kick, 7TV, BetterTTV and FrankerFaceZ.
 - **Chat tools:** message history, badges, deletions, highlights and ignored words.
