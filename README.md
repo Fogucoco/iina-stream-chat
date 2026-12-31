@@ -16,7 +16,7 @@ Best with [Streamlink to IINA](https://github.com/Fogucoco/streamlink-to-iina-gu
 
 2. Enable the plugin.
 3. Turn off **Edge-to-Edge Video** in IINA, otherwise the sidebar covers the video. The plugin shows how.
-4. Quit IINA with Command-Q, then open a Twitch or Kick channel in your browser and start it with Streamlink to IINA.
+4. Quit IINA with Command-Q, then open a Twitch or Kick channel in your browser and start it with [Streamlink to IINA](https://github.com/Fogucoco/streamlink-to-iina-gui).
 
    <details>
    <summary>Or start it from the terminal, without the app</summary>
