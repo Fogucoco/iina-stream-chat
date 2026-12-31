@@ -6,6 +6,8 @@ Live Twitch and Kick chat in [IINA](https://iina.io)'s sidebar: beside the video
 
 You need IINA 1.5.0 or later and [Streamlink](https://streamlink.github.io/install.html).
 
+Best with [Streamlink to IINA](https://github.com/Fogucoco/streamlink-to-iina-gui), a small app that opens the stream from your browser in IINA.
+
 1. In IINA, open **Settings > Plugins > Get Plugins…**, paste this link and install the plugin:
 
    ```
@@ -14,7 +16,12 @@ You need IINA 1.5.0 or later and [Streamlink](https://streamlink.github.io/insta
 
 2. Enable the plugin.
 3. Turn off **Edge-to-Edge Video** in IINA, otherwise the sidebar covers the video. The plugin shows how.
-4. Quit IINA with Command-Q, then start a stream from the terminal. Change only the first line:
+4. Quit IINA with Command-Q, then open a Twitch or Kick channel in your browser and start it with Streamlink to IINA.
+
+   <details>
+   <summary>Or start it from the terminal, without the app</summary>
+
+   Change only the first line:
 
    ```sh
    url="https://www.twitch.tv/some_channel"
@@ -24,6 +31,8 @@ You need IINA 1.5.0 or later and [Streamlink](https://streamlink.github.io/insta
      --player-args "--stdin --mpv-script-opts=iina-stream-chat-url=$url" \
      "$url" best
    ```
+
+   </details>
 
 5. Click the plugins button in IINA to see the chat. To open it by itself for every stream, turn on "Open the chat when a stream starts" in the plugin's settings.
 
