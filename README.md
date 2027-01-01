@@ -12,11 +12,18 @@ You need IINA 1.5.0 or later and [Streamlink](https://streamlink.github.io/insta
 
 Best with [Streamlink to IINA](https://github.com/Fogucoco/streamlink-to-iina-gui), a small app that opens the stream from your browser in IINA.
 
-1. In IINA, open **Settings > Plugins > Get Plugins…**, paste this link and install the plugin:
+1. In IINA, open **Settings > Plugins > Get Plugins…**, choose **Stream Chat** under **Community Plugins** and click **Install**.
+
+   <details>
+   <summary>Or install it from the link</summary>
+
+   Paste this link into the field at the top of the same window and click **Install**:
 
    ```
    https://github.com/Fogucoco/iina-stream-chat
    ```
+
+   </details>
 
 2. Enable the plugin.
 3. Turn off **Edge-to-Edge Video** in IINA, otherwise the sidebar covers the video. The plugin shows how.
