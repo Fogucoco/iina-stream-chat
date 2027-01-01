@@ -131,7 +131,7 @@ class App {
         },
         import: (stats) => post("importStats", { json: JSON.stringify(stats) }),
         reset: () => post("resetStats", { metrics: METRICS, channel: "" }),
-      });
+      }, openUrl);
     this.statsPanel = new StatsPanel(byId("settings"), t, language, {
       close: () => this.showSettings(true),
       reset: (metric, channel) => post("resetStats", { metrics: [metric], channel }),

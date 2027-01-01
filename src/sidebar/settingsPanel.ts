@@ -6,9 +6,11 @@ import {
 } from "../core/settings";
 import { glassThemes, themesFor, type Mode, type Theme } from "../core/themes";
 import type { AllStats } from "../core/watchStats";
-import { confirmButton, copyButton, make } from "./dom";
+import { confirmButton, copyButton, linkButton, make } from "./dom";
 import { edgeHelp } from "./edgeHelp";
 import { ThemePicker } from "./themePicker";
+
+const PROJECT_URL = "https://github.com/Fogucoco/iina-stream-chat";
 
 type Change = (settings: Settings) => void;
 
@@ -56,6 +58,7 @@ export class SettingsPanel {
     private readonly accounts: HTMLElement[],
     private readonly editTheme: () => void,
     private readonly statsPage: StatsOptions,
+    private readonly openUrl: (url: string) => void,
   ) {}
 
   /** Statistics for the export. */
@@ -113,6 +116,7 @@ export class SettingsPanel {
       section("stats", this.wide("openStats", () => this.statsPage.open())),
       section("transfer", this.export(), this.import()),
       section("reset", this.reset()),
+      make("p", { className: "project" }, linkButton(t("viewOnGitHub"), () => this.openUrl(PROJECT_URL))),
     );
   }
 
@@ -366,7 +370,7 @@ export class SettingsPanel {
         this.onChange(settings);
         this.render(settings);
         const done = make("p", { className: "hint", textContent: t("resetDone") });
-        this.root.append(done);
+        this.root.querySelector(".reset")!.after(done);
         done.scrollIntoView({ block: "nearest" });
       });
       reset.disabled = chosen.size === 0;

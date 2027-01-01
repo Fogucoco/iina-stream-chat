@@ -150,6 +150,7 @@ const en = {
   behavior: "Behavior",
   autoOpen: "Open the chat when a stream starts",
   hotkey: "Show/hide hotkey", hotkeyNone: "Not set", hotkeyPress: "Press keys…", clear: "Clear",
+  viewOnGitHub: "View on GitHub",
   reset: "Reset", resetChosen: "Reset", resetDone: "Done, the selected parts have been reset.",
   resetConfirm: "Click again to reset",
 
@@ -340,6 +341,7 @@ const ru: typeof en = {
   behavior: "Поведение",
   autoOpen: "Открывать чат при запуске стрима",
   hotkey: "Клавиша показа чата", hotkeyNone: "Не задана", hotkeyPress: "Нажми клавиши…", clear: "Сбросить",
+  viewOnGitHub: "Открыть на GitHub",
   reset: "Сброс", resetChosen: "Сбросить", resetDone: "Готово, выбранное сброшено.",
   resetConfirm: "Нажми ещё раз для сброса",
 

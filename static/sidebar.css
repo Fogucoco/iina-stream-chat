@@ -153,6 +153,7 @@ button:hover { border-color: var(--muted); }
 .mention { font-weight: bold; }
 .link { color: var(--link); cursor: pointer; }
 .link:hover { text-decoration: underline; text-decoration-color: var(--link); }
+button.link { padding: 0; border: 0; background: none; }
 [data-gradients~="link"] .link { color: transparent; background: var(--link-image) text; }
 .reply {
   overflow: hidden;
@@ -245,6 +246,7 @@ button:hover { border-color: var(--muted); }
 #settings { flex: 1; min-height: 0; overflow: hidden auto; padding: 4px 12px 16px; }
 #settings h2 { margin: 16px 0 6px; font-size: 14px; }
 #settings h3 { margin: 12px 0 4px; font-size: 13px; }
+#settings .project { margin: 16px 0 0; }
 .check, .field { display: flex; align-items: center; gap: 8px; min-height: 28px; }
 .check input { margin: 0; }
 .field { justify-content: space-between; }
