@@ -4,6 +4,9 @@ const OVERSCAN_PX = 600;
 const BOTTOM_SLACK_PX = 4;
 const ESTIMATED_HEIGHT = 26;
 const IDLE_MS = 150;
+/** Where a message that the user jumps to appears, as a part of the height. */
+const JUMP_POSITION = 1 / 3;
+const JUMP_FLASH_MS = 1500;
 
 interface Row {
   element: HTMLElement;
@@ -75,6 +78,39 @@ export class ChatView {
     this.invalidate();
   }
 
+  /** The shown message with this id of the platform. */
+  private find(id: string): Message | undefined {
+    return id ? this.getMessages().findLast((message) => message.id === id) : undefined;
+  }
+
+  has(id: string): boolean {
+    return this.find(id) !== undefined;
+  }
+
+  /** Scrolls to a message, if it is not in sight yet, and highlights it for a moment. Stops following. */
+  jumpTo(id: string): void {
+    const message = this.find(id);
+    if (!message) return;
+    this.setFollowing(false);
+    if (!this.inSight(message)) {
+      this.anchor = { key: message.key, offset: this.scroller.clientHeight * JUMP_POSITION };
+      this.correctBase = true;
+      this.render();
+    }
+    // Near either end of the chat, the message cannot be at the wanted position.
+    this.setAnchor();
+    this.invalidate();
+    this.rows.get(message.key)?.element.animate({
+      boxShadow: ["inset 0 0 0 100vh color-mix(in srgb, var(--accent) 40%, transparent)", "inset 0 0 0 100vh transparent"],
+    }, { duration: JUMP_FLASH_MS, easing: "ease-in" });
+  }
+
+  private inSight(message: Message): boolean {
+    const row = this.rows.get(message.key)?.element.getBoundingClientRect();
+    const { top, bottom } = this.scroller.getBoundingClientRect();
+    return row !== undefined && row.top >= top && row.bottom <= bottom;
+  }
+
   private setFollowing(following: boolean): void {
     if (this.following === following) return;
     this.following = following;
@@ -91,20 +127,23 @@ export class ChatView {
     if (Math.abs(scrollTop - this.lastScrollTop) < 1) return;
     this.lastScrollTop = scrollTop;
     this.setFollowing(scrollHeight - scrollTop - clientHeight < BOTTOM_SLACK_PX);
-    if (!this.following) {
-      let y = this.base;
-      for (const message of this.items) {
-        const height = this.height(message);
-        if (y + height > scrollTop) {
-          this.anchor = { key: message.key, offset: y - scrollTop };
-          break;
-        }
-        y += height;
-      }
-    }
+    if (!this.following) this.setAnchor();
     this.invalidate();
     clearTimeout(this.idleTimer);
     this.idleTimer = window.setTimeout(() => this.settle(), IDLE_MS);
+  }
+
+  private setAnchor(): void {
+    const { scrollTop } = this.scroller;
+    let y = this.base;
+    for (const message of this.items) {
+      const height = this.height(message);
+      if (y + height > scrollTop) {
+        this.anchor = { key: message.key, offset: y - scrollTop };
+        break;
+      }
+      y += height;
+    }
   }
 
   /** Moves the accumulated position error into the scroll offset, where the user cannot see it. */

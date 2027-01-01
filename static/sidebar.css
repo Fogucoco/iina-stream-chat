@@ -162,6 +162,8 @@ button:hover { border-color: var(--muted); }
   white-space: nowrap;
 }
 .reply .quote { color: var(--text); }
+.reply.jump { cursor: pointer; }
+.reply.jump:hover { text-decoration: underline; }
 
 .badge { width: auto; height: 18px; border-radius: 2px; vertical-align: middle; }
 .emoji { height: 1.4em; vertical-align: middle; margin: -2px 0; }

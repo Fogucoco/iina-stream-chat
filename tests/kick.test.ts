@@ -46,7 +46,7 @@ describe("Kick messages", () => {
     chat.handle(kickEvent(samples.reply), store);
     expect(store.messages[0]).toMatchObject({
       displayName: "Test_User", login: "test_user", userId: "11", color: "#55FFC7", text: "hello there",
-      reply: { name: "Asker", text: "question wave" },
+      reply: { id: "m0", name: "Asker", text: "question wave" },
     });
     expect(store.messages[0]!.badges.map((badge) => badge.title)).toEqual(["Level 51", "Moderator", "2-Months Subscriber"]);
     expect(store.messages[0]!.badges[2]!.images.srcset[0]!.url).toBe("https://files.kick.com/badge-1.png");
@@ -57,7 +57,7 @@ describe("Kick messages", () => {
     const events = kickHistory(samples.history);
     for (const event of events) chat.handle(event, store, true);
     expect(texts(store)).toEqual(["first wave", "an answer"]);
-    expect(store.messages[1]!.reply).toMatchObject({ name: "Asker", text: "first wave" });
+    expect(store.messages[1]!.reply).toMatchObject({ id: store.messages[0]!.id, name: "Asker", text: "first wave" });
     expect(store.messages[0]!.words).toMatchObject([
       { type: "text", text: "first" },
       { type: "emote", emotes: [{ provider: "Kick", srcset: [{ url: "https://files.kick.com/emotes/77/fullsize" }] }] },

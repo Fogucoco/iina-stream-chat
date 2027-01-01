@@ -3,6 +3,8 @@ import type { Badge } from "./badges";
 import type { Special, Word } from "./words";
 
 export interface Reply {
+  /** The id of the answered message, which may not be in the chat. */
+  id: string;
   userId?: string;
   name: string;
   color?: string;

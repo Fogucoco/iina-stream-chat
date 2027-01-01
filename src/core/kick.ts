@@ -228,10 +228,11 @@ export class KickChat extends Chat<KickEvent> {
   }
 
   private reply(metadata: any, store: MessageStore): Reply | undefined {
-    const parent = store.find(String(metadata?.original_message?.id ?? ""));
-    if (parent) return { name: parent.displayName, color: parent.color, text: parent.text, action: false };
+    const id = String(metadata?.original_message?.id ?? "");
+    const parent = store.find(id);
+    if (parent) return { id, name: parent.displayName, color: parent.color, text: parent.text, action: false };
     const name = metadata?.original_sender?.username;
-    return name ? { name: String(name), text: parseKickText(metadata.original_message?.content).text, action: false } : undefined;
+    return name ? { id, name: String(name), text: parseKickText(metadata.original_message?.content).text, action: false } : undefined;
   }
 
   private kickBadges(identity: any): Badge[] {
