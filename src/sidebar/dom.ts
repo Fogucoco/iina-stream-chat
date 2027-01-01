@@ -6,6 +6,11 @@ export function make<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
+/** Looks like a link. The page cannot open addresses itself, so there is no `href` that could replace the chat. */
+export function linkButton(text: string, open: () => void): HTMLButtonElement {
+  return make("button", { type: "button", className: "link", textContent: text, onclick: open });
+}
+
 const COOLDOWN_S = 2;
 const WINDOW_MS = 5000;
 

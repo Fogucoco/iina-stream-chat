@@ -9,6 +9,7 @@ import { METRICS } from "../core/watchStats";
 import { TwitchAccount, type AccountOptions } from "./account";
 import { KickPanel, TwitchPanel } from "./accountPanel";
 import { Composer } from "./composer";
+import { linkButton } from "./dom";
 import { edgeHelp } from "./edgeHelp";
 import { EmoteMenu } from "./emoteMenu";
 import { InfoLine } from "./infoLine";
@@ -64,6 +65,7 @@ const readAccount = (platform: Platform) =>
   });
 
 const MACOS_THEME_INTERVAL_MS = 5000;
+const STREAMLINK_TO_IINA_URL = "https://github.com/Fogucoco/streamlink-to-iina-gui";
 /** As in Chatterino. */
 const LIVE_INTERVAL_MS = 30_000;
 const LIVE_RETRY_MS = 2000;
@@ -151,6 +153,8 @@ class App {
       element.setAttribute("aria-label", element.title);
     }
     byId("hintText").append(edgeHelp(t));
+    const [before = "", after = ""] = t("streamlinkHint", "\n").split("\n");
+    byId("streamlinkText").append(before, linkButton("Streamlink to IINA", () => openUrl(STREAMLINK_TO_IINA_URL)), after);
     byId<HTMLInputElement>("input").placeholder = t("channelField");
     byId<HTMLTextAreaElement>("message").placeholder = t("messageField");
     this.connectControls();
@@ -369,6 +373,8 @@ class App {
     byId("main").hidden = inSettings;
     byId("empty").hidden = !showForm;
     byId("notice").textContent = this.choosing ? "" : t(this.playing ? "notDetected" : "waiting");
+    byId("howToPlay").hidden = this.choosing;
+    byId("streamlinkHint").hidden = !this.settings.recommendStreamlink;
     byId("hint").hidden = this.settings.edgeHintSeen;
     this.composer.show(this.canWrite);
     if (!this.canWrite) this.emoteMenu.close();

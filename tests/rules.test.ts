@@ -134,6 +134,13 @@ describe("settings as text", () => {
     expect(readSettings(text)!.apply(once, true)).toEqual(once);
   });
 
+  it("keeps the advice about Streamlink on for earlier settings, and carries the choice along", () => {
+    expect(parseSettings("{}").recommendStreamlink).toBe(true);
+    const off = { ...mine, recommendStreamlink: false };
+    expect(readSettings(exportSettings(off, true, null))!.apply(DEFAULT_SETTINGS, true).recommendStreamlink).toBe(false);
+    expect(resetSettings(off, ["behavior"]).recommendStreamlink).toBe(true);
+  });
+
   it("can leave themes out on either side, keeping the themes in use", () => {
     const current = { ...DEFAULT_SETTINGS, darkTheme: "kick" };
     expect(readSettings(exportSettings(mine, false, null))!.themes).toEqual([]);

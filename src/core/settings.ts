@@ -68,6 +68,8 @@ export interface Settings {
   /** Not in Chatterino. */
   delaySeconds: number;
   autoOpen: boolean;
+  /** Shows advice about Streamlink to IINA while no chat is open. */
+  recommendStreamlink: boolean;
   hotkey: string;
   edgeHintSeen: boolean;
 }
@@ -98,6 +100,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ignorePhrases: [],
   delaySeconds: 0,
   autoOpen: false,
+  recommendStreamlink: true,
   hotkey: "",
   edgeHintSeen: false,
 };
@@ -185,7 +188,7 @@ export const RESET_GROUPS = {
   messages: ["hideDeleted", "hideModerationNotices", "messageLimit", "loadHistory", "historyLimit", "delaySeconds"],
   highlights: ["eventHighlights", "highlightPhrases", "highlightUsers", "highlightBadges"],
   ignores: ["ignorePhrases"],
-  behavior: ["autoOpen", "hotkey"],
+  behavior: ["autoOpen", "recommendStreamlink", "hotkey"],
   myThemes: ["themes"],
 } as const satisfies Record<string, readonly (keyof Settings)[]>;
 export type ResetGroup = keyof typeof RESET_GROUPS;

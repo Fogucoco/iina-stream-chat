@@ -88,6 +88,9 @@ button:hover { border-color: var(--muted); }
 #notice:empty { display: none; }
 #form { display: flex; gap: 6px; }
 #input { flex: 1; min-width: 0; }
+#howToPlay { margin-top: 16px; color: var(--muted); }
+#howToPlay p { margin: 0 0 8px; }
+#howToPlay small { font-size: 11px; }
 
 #chat {
   flex: 1;
@@ -153,6 +156,7 @@ button:hover { border-color: var(--muted); }
 .mention { font-weight: bold; }
 .link { color: var(--link); cursor: pointer; }
 .link:hover { text-decoration: underline; text-decoration-color: var(--link); }
+button.link { padding: 0; border: 0; background: none; }
 [data-gradients~="link"] .link { color: transparent; background: var(--link-image) text; }
 .reply {
   overflow: hidden;
