@@ -123,7 +123,7 @@ class App {
       (message) => buildRow(message, { settings: this.settings, colors: this.colors, t, ...this.rowContext() }),
       (following) => (byId("jump").hidden = following),
     );
-    this.panel = new SettingsPanel(byId("settings"), t, settings, (next) => this.changeSettings(next), Object.values(this.accountPanels).map(({ element }) => element),
+    this.panel = new SettingsPanel(byId("settings"), t, openUrl, settings, (next) => this.changeSettings(next), Object.values(this.accountPanels).map(({ element }) => element),
       () => this.themePanel.open(), {
         open: () => {
           this.statsPanel.open();
@@ -131,7 +131,7 @@ class App {
         },
         import: (stats) => post("importStats", { json: JSON.stringify(stats) }),
         reset: () => post("resetStats", { metrics: METRICS, channel: "" }),
-      }, openUrl);
+      });
     this.statsPanel = new StatsPanel(byId("settings"), t, language, {
       close: () => this.showSettings(true),
       reset: (metric, channel) => post("resetStats", { metrics: [metric], channel }),

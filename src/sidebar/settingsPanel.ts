@@ -52,13 +52,13 @@ export class SettingsPanel {
   constructor(
     private readonly root: HTMLElement,
     private readonly t: Translate,
+    private readonly openUrl: (url: string) => void,
     private settings: Settings,
     private readonly onChange: Change,
     /** Shown first; they draw themselves. */
     private readonly accounts: HTMLElement[],
     private readonly editTheme: () => void,
     private readonly statsPage: StatsOptions,
-    private readonly openUrl: (url: string) => void,
   ) {}
 
   /** Statistics for the export. */
