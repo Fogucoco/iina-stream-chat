@@ -91,6 +91,7 @@ button:hover { border-color: var(--muted); }
 #howToPlay { margin-top: 16px; color: var(--muted); }
 #howToPlay p { margin: 0 0 8px; }
 #howToPlay small { font-size: 11px; }
+#howToPlay button { text-align: left; }
 
 #chat {
   flex: 1;

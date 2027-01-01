@@ -48,6 +48,13 @@ export function copyButton(field: HTMLTextAreaElement | HTMLInputElement, label:
   return button;
 }
 
+/** Scrolls to a part of the page and marks it for a moment. */
+export function pointTo(element: HTMLElement, milliseconds: number): void {
+  element.scrollIntoView({ block: "center" });
+  element.classList.add("flash");
+  setTimeout(() => element.classList.remove("flash"), milliseconds);
+}
+
 /** The top of a page inside the settings: a way back and a title. */
 export function pageBar(backTo: string, goBack: () => void, title: HTMLElement): HTMLElement {
   const back = make("button", { type: "button", textContent: `‹ ${backTo}` });

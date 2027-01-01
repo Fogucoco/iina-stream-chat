@@ -155,6 +155,10 @@ class App {
     byId("hintText").append(edgeHelp(t));
     const [before = "", after = ""] = t("streamlinkHint", "\n").split("\n");
     byId("streamlinkText").append(before, linkButton("Streamlink to IINA", () => openUrl(STREAMLINK_TO_IINA_URL)), after);
+    byId("streamlinkOff").append(linkButton(t("streamlinkHintOff"), () => {
+      this.showSettings(true);
+      this.panel.showStreamlinkOption();
+    }));
     byId<HTMLInputElement>("input").placeholder = t("channelField");
     byId<HTMLTextAreaElement>("message").placeholder = t("messageField");
     this.connectControls();

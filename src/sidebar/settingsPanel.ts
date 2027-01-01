@@ -6,7 +6,7 @@ import {
 } from "../core/settings";
 import { glassThemes, themesFor, type Mode, type Theme } from "../core/themes";
 import type { AllStats } from "../core/watchStats";
-import { confirmButton, copyButton, make } from "./dom";
+import { confirmButton, copyButton, make, pointTo } from "./dom";
 import { edgeHelp } from "./edgeHelp";
 import { ThemePicker } from "./themePicker";
 
@@ -19,6 +19,9 @@ const BADGES: [string, string][] = [
   ["Subscriber", "subscriber"], ["Predicted Blue", "predictions/blue-1,predictions/blue-2"],
   ["Predicted Pink", "predictions/pink-2,predictions/pink-1"],
 ];
+
+/** Longer than for a part of the same page: the user has just come from another one. */
+const FLASH_MS = 2000;
 
 const MODIFIER_KEYS = new Set(["Meta", "Control", "Alt", "Shift", "CapsLock", "Fn", "Dead"]);
 
@@ -111,7 +114,8 @@ export class SettingsPanel {
       ),
       section("behavior",
         this.checkbox("autoOpen", "autoOpen"),
-        this.explained(t("recommendStreamlinkHint"), this.checkbox("recommendStreamlink", "recommendStreamlink")),
+        make("div", { className: "streamlinkOption" },
+          this.explained(t("recommendStreamlinkHint"), this.checkbox("recommendStreamlink", "recommendStreamlink"))),
         this.hotkey(),
         edgeHelp(t),
       ),
@@ -119,6 +123,11 @@ export class SettingsPanel {
       section("transfer", this.export(), this.import()),
       section("reset", this.reset()),
     );
+  }
+
+  /** Shows where the advice about Streamlink to IINA can be turned off. */
+  showStreamlinkOption(): void {
+    pointTo(this.root.querySelector<HTMLElement>(".streamlinkOption")!, FLASH_MS);
   }
 
   private set<K extends keyof Settings>(key: K, value: Settings[K]): void {

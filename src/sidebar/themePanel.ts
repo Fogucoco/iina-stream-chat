@@ -5,7 +5,7 @@ import {
   MODES, newTheme, parseColor, READABLE_CONTRAST, readTheme, resolveColors, STOP_LIMITS, suggestGradient, surfaceOf, TRANSPARENCY_LIMITS, withColor, withGlass, withGradient,
   type ColorKey, type Gradient, type Mode, type Theme, type ThemeColors, type ThemeLayout,
 } from "../core/themes";
-import { confirmButton, copyButton, make, pageBar } from "./dom";
+import { confirmButton, copyButton, make, pageBar, pointTo } from "./dom";
 import { FontPicker } from "./fontPicker";
 import { ThemePicker } from "./themePicker";
 import { ThemePreview } from "./themePreview";
@@ -474,8 +474,6 @@ export class ThemePanel {
     if (!row) return;
     const details = row.closest("details");
     if (details) details.open = true;
-    row.scrollIntoView({ block: "center" });
-    row.classList.add("flash");
-    setTimeout(() => row.classList.remove("flash"), FLASH_MS);
+    pointTo(row, FLASH_MS);
   }
 }
