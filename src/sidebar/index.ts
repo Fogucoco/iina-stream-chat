@@ -9,7 +9,7 @@ import { METRICS } from "../core/watchStats";
 import { TwitchAccount, type AccountOptions } from "./account";
 import { KickPanel, TwitchPanel } from "./accountPanel";
 import { Composer } from "./composer";
-import { linkButton } from "./dom";
+import { linkButton, pointTo } from "./dom";
 import { edgeHelp } from "./edgeHelp";
 import { EmoteMenu } from "./emoteMenu";
 import { InfoLine } from "./infoLine";
@@ -65,6 +65,8 @@ const readAccount = (platform: Platform) =>
   });
 
 const MACOS_THEME_INTERVAL_MS = 5000;
+/** Longer than inside the theme editor: the user has just come from another page. */
+const SETTING_FLASH_MS = 2000;
 const STREAMLINK_TO_IINA_URL = "https://github.com/Fogucoco/streamlink-to-iina-gui";
 /** As in Chatterino. */
 const LIVE_INTERVAL_MS = 30_000;
@@ -157,7 +159,7 @@ class App {
     byId("streamlinkText").append(before, linkButton("Streamlink to IINA", () => openUrl(STREAMLINK_TO_IINA_URL)), after);
     byId("streamlinkOff").append(linkButton(t("streamlinkHintOff"), () => {
       this.showSettings(true);
-      this.panel.showStreamlinkOption();
+      pointTo(document.querySelector<HTMLElement>("#settings .streamlinkOption")!, SETTING_FLASH_MS);
     }));
     byId<HTMLInputElement>("input").placeholder = t("channelField");
     byId<HTMLTextAreaElement>("message").placeholder = t("messageField");
