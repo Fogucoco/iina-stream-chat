@@ -50,7 +50,7 @@ Best with [Streamlink to IINA](https://github.com/Fogucoco/streamlink-to-iina-gu
 ## About
 
 > [!NOTE]
-> This plugin is entirely vibe-coded. Contributions are welcome. There are no specific rules for them, so just follow common best practices.
+> This plugin is entirely vibe-coded. Contributions are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - **No login needed to read.** Add one to write in chat.
 - **Emotes:** Twitch, Kick, 7TV, BetterTTV and FrankerFaceZ.
