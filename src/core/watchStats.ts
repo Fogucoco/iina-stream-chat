@@ -44,8 +44,11 @@ export function addAmount({ totals, days }: WatchStats, channel: string, amount:
   return { totals: add(totals), days: { ...days, [day]: add(days[day]) } };
 }
 
-export function removeChannel({ totals, days }: WatchStats, channel: string): WatchStats {
-  const without = ({ [channel]: _, ...rest }: Amounts): Amounts => rest;
+/** An empty list means all channels. */
+export function removeChannels({ totals, days }: WatchStats, channels: readonly string[]): WatchStats {
+  if (!channels.length) return { totals: {}, days: {} };
+  const without = (amounts: Amounts): Amounts =>
+    Object.fromEntries(Object.entries(amounts).filter(([channel]) => !channels.includes(channel)));
   const left = Object.entries(days).map(([day, seconds]) => [day, without(seconds)] as const);
   return { totals: without(totals), days: Object.fromEntries(left.filter(([, seconds]) => Object.keys(seconds).length > 0)) };
 }
@@ -86,7 +89,7 @@ export const PERIODS = [7, 30, 364, 0] as const;
 export type Period = (typeof PERIODS)[number];
 
 export interface Watching {
-  /** Channel, or empty for all of them. */
+  /** Channel, or empty for a sum of several. */
   id: string;
   amount: number;
   /** The part of `amount` that is on the curve. */
@@ -100,11 +103,13 @@ export interface PeriodStats {
   step: 1 | 7;
   points: { from: Date; to: Date }[];
   all: Watching;
+  /** The sum of the selected channels. */
+  selected: Watching;
   /** The largest amount first. */
   channels: Watching[];
 }
 
-export function statsFor(stats: WatchStats, period: Period, now: Date): PeriodStats {
+export function statsFor(stats: WatchStats, period: Period, now: Date, selection: ReadonlySet<string> = new Set()): PeriodStats {
   const day = (offset: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
   const first = Object.keys(stats.days).sort()[0];
   const age = first ? Math.round((day(0).getTime() - new Date(`${first}T00:00`).getTime()) / DAY_MS) + 1 : 0;
@@ -116,14 +121,16 @@ export function statsFor(stats: WatchStats, period: Period, now: Date): PeriodSt
 
   const create = (id: string): Watching => ({ id, amount: 0, dated: 0, activeDays: 0, curve: points.map(() => 0) });
   const all = create("");
+  const selected = create("");
   const channels = new Map<string, Watching>();
   const channel = (id: string) => channels.get(id) ?? channels.set(id, create(id)).get(id)!;
   for (let i = 0; i < count * step; i++) {
     const watched = Object.entries(stats.days[dayKey(day(start + i))] ?? {});
     if (watched.length) all.activeDays++;
+    if (watched.some(([id]) => selection.has(id))) selected.activeDays++;
     for (const [id, seconds] of watched) {
       channel(id).activeDays++;
-      for (const target of [all, channel(id)]) {
+      for (const target of [all, channel(id), ...(selection.has(id) ? [selected] : [])]) {
         target.dated += seconds;
         target.curve[Math.floor(i / step)]! += seconds;
       }
@@ -133,8 +140,9 @@ export function statsFor(stats: WatchStats, period: Period, now: Date): PeriodSt
   for (const target of channels.values()) {
     target.amount = period === 0 ? Math.max(target.dated, stats.totals[target.id] ?? 0) : target.dated;
     all.amount += target.amount;
+    if (selection.has(target.id)) selected.amount += target.amount;
   }
-  return { step, points, all, channels: [...channels.values()].sort((a, b) => b.amount - a.amount) };
+  return { step, points, all, selected, channels: [...channels.values()].sort((a, b) => b.amount - a.amount) };
 }
 
 const MINUTE = 60;
