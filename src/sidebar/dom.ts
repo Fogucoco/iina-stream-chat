@@ -1,4 +1,5 @@
 import { glide, GLIDE_HEIGHTS } from "./glide";
+import { highlight } from "./highlight";
 
 export function make<K extends keyof HTMLElementTagNameMap>(
   tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]
@@ -50,19 +51,14 @@ export function copyButton(field: HTMLTextAreaElement | HTMLInputElement, label:
   return button;
 }
 
-/** Scrolls to a part of the page and marks it for a moment. */
-export function pointTo(element: HTMLElement, milliseconds: number): void {
+/** Scrolls to a part of the page and highlights it for a moment. */
+export function pointTo(element: HTMLElement): void {
   element.scrollIntoView({ block: "center" });
-  mark(element, milliseconds);
-}
-
-function mark(element: HTMLElement, milliseconds: number): void {
-  element.classList.add("flash");
-  setTimeout(() => element.classList.remove("flash"), milliseconds);
+  highlight(element);
 }
 
 /** The same, but scrolls there smoothly. The user's own scrolling stops it. */
-export function glideAndPointTo(scroller: HTMLElement, element: HTMLElement, milliseconds: number): void {
+export function glideAndPointTo(scroller: HTMLElement, element: HTMLElement): void {
   const from = scroller.scrollTop;
   element.scrollIntoView({ block: "center" });
   const way = scroller.scrollTop - from;
@@ -70,7 +66,7 @@ export function glideAndPointTo(scroller: HTMLElement, element: HTMLElement, mil
   const users = new AbortController();
   const stop = glide(Math.abs(way) / (scroller.clientHeight * GLIDE_HEIGHTS), (part) => (scroller.scrollTop = from + way * part), () => {
     users.abort();
-    mark(element, milliseconds);
+    highlight(element);
   });
   for (const type of ["wheel", "pointerdown"]) {
     scroller.addEventListener(type, () => {

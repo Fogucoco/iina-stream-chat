@@ -65,8 +65,6 @@ const readAccount = (platform: Platform) =>
   });
 
 const MACOS_THEME_INTERVAL_MS = 5000;
-/** Longer than inside the theme editor: the user has just come from another page. */
-const SETTING_FLASH_MS = 2000;
 const STREAMLINK_TO_IINA_URL = "https://github.com/Fogucoco/streamlink-to-iina-gui";
 /** As in Chatterino. */
 const LIVE_INTERVAL_MS = 30_000;
@@ -173,8 +171,8 @@ class App {
       const cameFromChat = settings.hidden === true;
       if (cameFromChat) this.showSettings(true);
       const target = settings.querySelector<HTMLElement>(".streamlinkOption")!;
-      if (cameFromChat) pointTo(target, SETTING_FLASH_MS);
-      else glideAndPointTo(settings, target, SETTING_FLASH_MS);
+      if (cameFromChat) pointTo(target);
+      else glideAndPointTo(settings, target);
     });
     return [make("p", {}, before, link, after), make("small", {}, option)];
   }

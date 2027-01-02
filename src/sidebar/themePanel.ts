@@ -19,7 +19,6 @@ interface ThemePanelOptions {
 }
 
 const SAVE_DELAY_MS = 400;
-const FLASH_MS = 800;
 const FLAGS = ["inset", "bar", "hover", "smallTime", "dimHistory", "separators", "alternate"] as const;
 
 /** Which color an element of the preview shows. */
@@ -474,6 +473,6 @@ export class ThemePanel {
     if (!row) return;
     const details = row.closest("details");
     if (details) details.open = true;
-    pointTo(row, FLASH_MS);
+    pointTo(row);
   }
 }
