@@ -59,6 +59,9 @@ export function pointTo(element: HTMLElement): void {
 
 let gliding = new AbortController();
 
+/** For a change of the page, which can use the same scroller again. */
+export const stopGliding = (): void => gliding.abort();
+
 /** The same, but scrolls there smoothly, if it is not in sight yet. The user's own scrolling and the next call stop it. */
 export function glideAndPointTo(scroller: HTMLElement, element: HTMLElement): void {
   gliding.abort();
