@@ -1,6 +1,7 @@
 import type { TextKey, Translate } from "../core/i18n";
 import type { Account, LoginState, TwitchAccount } from "./account";
 import { copyButton, make } from "./dom";
+import { morph } from "./expand";
 import { KICK_APPS_URL, REDIRECT_URL, type KickAccount } from "./kickAccount";
 
 /** The part of the settings where the user logs in to Twitch or Kick. */
@@ -18,6 +19,10 @@ abstract class AccountPanel<A extends Account<any>> {
   protected abstract showWaiting(state: LoginState & { step: "waiting" }): void;
 
   update(): void {
+    morph(this.element, () => this.draw());
+  }
+
+  private draw(): void {
     const { t, account, platform } = this;
     const { state } = account;
     this.element.replaceChildren(make("h2", { textContent: t("account", platform) }));

@@ -2,13 +2,14 @@ import { version } from "../../Info.json";
 import { compileRule } from "../core/highlights";
 import type { TextKey, Translate } from "../core/i18n";
 import {
-  clampSetting, EVENT_HIGHLIGHTS, exportSettings, HIGHLIGHT_COLOR, LIMITS, readSettings, RESET_GROUPS, resetSettings,
+  clampSetting, EVENT_HIGHLIGHTS, exportSettings, HIGHLIGHT_COLOR, LIMITS, MENU_EMOTES, readSettings, RESET_GROUPS, resetSettings,
   TIMESTAMP_FORMATS, type PhraseRule, type ResetGroup, type Settings,
 } from "../core/settings";
 import { glassThemes, themesFor, type Mode, type Theme } from "../core/themes";
 import type { AllStats } from "../core/watchStats";
 import { confirmButton, copyButton, make } from "./dom";
 import { edgeHelp } from "./edgeHelp";
+import { fold, isOpen, morph } from "./expand";
 import { icon } from "./icons";
 import { ThemePicker } from "./themePicker";
 
@@ -85,8 +86,8 @@ export class SettingsPanel {
         this.number("fontSize", "chatFontSize"),
         this.select("timestamps", "timestampFormat", TIMESTAMP_FORMATS.map((format) => [format, format || t("off")])),
         this.checkbox("emotes", "emotes"),
-        this.checkbox("animateEmotes", "animateEmotes"),
       ),
+      section("animations", ...this.animations()),
       section("messages",
         this.checkbox("hideDeleted", "hideDeleted"),
         this.checkbox("hideModerationNotices", "hideModerationNotices"),
@@ -176,7 +177,7 @@ export class SettingsPanel {
       ? [theme("glassTheme", glasses, () => (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"))] : []));
     const update = () => {
       plain.disabled = this.settings.glass;
-      glassTheme.hidden = !this.settings.glass;
+      fold(glassTheme, this.settings.glass);
     };
     const glass = this.explained(t("glassHint"), this.toggle(t("glass"), this.settings.glass, (on) => {
       this.set("glass", on);
@@ -184,6 +185,18 @@ export class SettingsPanel {
     }));
     update();
     return [glass, glassTheme, plain, this.wide("editThemes", () => this.editTheme())];
+  }
+
+  private animations(): HTMLElement[] {
+    const { t } = this;
+    const parts = make("fieldset", { disabled: !this.settings.animations },
+      this.explained(t("animateInterfaceHint"), this.checkbox("animateInterface", "animateInterface")),
+      this.checkbox("animateEmotes", "animateEmotes"),
+      this.select("menuEmotes", "menuEmotes", MENU_EMOTES.map((mode) => [mode, t(`menuEmotes_${mode}`)])));
+    return [this.toggle(t("animationsOn"), this.settings.animations, (on) => {
+      this.set("animations", on);
+      parts.disabled = !on;
+    }), parts];
   }
 
   private wide(label: TextKey, act: () => void): HTMLElement {
@@ -210,7 +223,7 @@ export class SettingsPanel {
     return select;
   }
 
-  private select(label: TextKey, key: "theme" | "timestampFormat", options: [string, string][]): HTMLElement {
+  private select(label: TextKey, key: "theme" | "timestampFormat" | "menuEmotes", options: [string, string][]): HTMLElement {
     return make("label", { className: "field" }, this.t(label),
       this.dropdown(options, this.settings[key], (value) => this.set(key, value as never)));
   }
@@ -261,14 +274,14 @@ export class SettingsPanel {
         const remove = make("button", { type: "button", className: "remove", textContent: "×", title: this.t("remove") });
         remove.onclick = () => {
           store(items().toSpliced(index, 1));
-          draw();
+          morph(root, draw);
         };
         return make("div", { className: "item" }, ...fields(item, save, draw), remove, error);
       });
       const add = make("button", { type: "button", className: "add", textContent: this.t("add") });
       add.onclick = () => {
         store([...items(), { ...template }]);
-        draw();
+        morph(root, draw);
         root.querySelector<HTMLElement>(".item:last-of-type input[type=text]")?.focus();
       };
       root.replaceChildren(...(title ? [make("div", { className: "field" }, make("h4", { textContent: this.t(title) }), add), ...rows] : [...rows, add]));
@@ -340,8 +353,8 @@ export class SettingsPanel {
     field.oninput = () => {
       const found = readSettings(field.value);
       button.disabled = !found;
-      themes.hidden = found?.themes.length === 0;
-      stats.hidden = found?.stats === null;
+      fold(themes, found?.themes.length !== 0);
+      fold(stats, found?.stats !== null);
       status.className = "error";
       status.textContent = found || !field.value.trim() ? "" : t("importSettingsFailed");
     };
@@ -368,8 +381,8 @@ export class SettingsPanel {
     icon.setAttribute("aria-label", this.t("about"));
     icon.setAttribute("aria-expanded", "false");
     icon.onclick = () => {
-      hint.hidden = !hint.hidden;
-      icon.setAttribute("aria-expanded", String(!hint.hidden));
+      fold(hint, !isOpen(hint), { keepInSight: true });
+      icon.setAttribute("aria-expanded", String(isOpen(hint)));
     };
     return make("div", {}, make("div", { className: "field" }, row, icon), hint);
   }

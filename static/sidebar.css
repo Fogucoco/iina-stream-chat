@@ -90,6 +90,10 @@ button:hover { border-color: var(--muted); }
 #input { flex: 1; min-width: 0; }
 #howToPlay { margin-top: 16px; color: var(--muted); }
 #howToPlay p { margin: 0 0 8px; }
+.leaving { position: fixed; z-index: 3; display: flex; flex-direction: column; overflow: hidden; }
+.hasMarker { isolation: isolate; }
+.hasMarker > .marker { position: absolute; z-index: -1; top: 0; left: 0; right: 0; padding: 0; border-radius: 4px; background: color-mix(in srgb, var(--accent) 40%, transparent); pointer-events: none; }
+.marker.gliding { transition: transform 120ms ease-out, height 120ms ease-out; }
 .advice { color: var(--muted); }
 .advice small { font-size: 11px; }
 .advice button { text-align: left; }
@@ -105,6 +109,8 @@ button:hover { border-color: var(--muted); }
   -webkit-user-select: text;
 }
 .messages { font: var(--chat-size) / var(--chat-line) var(--chat-font); }
+/* The list can lie lower for a moment, which must not make the chat longer. */
+.content { overflow: hidden; overflow: clip; }
 #bottom { position: relative; }
 #jump {
   position: absolute;
@@ -214,7 +220,6 @@ button.link { padding: 0; border: 0; background: none; }
   border-radius: 6px;
 }
 #suggestions > div { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 2px 8px; overflow-wrap: anywhere; }
-#suggestions > .selected { background: color-mix(in srgb, var(--accent) 45%, transparent); }
 #suggestions img { width: 24px; height: 24px; object-fit: contain; }
 
 #emoteMenu {
@@ -309,7 +314,6 @@ button.link { padding: 0; border: 0; background: none; }
 .fontList > div { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px; border-radius: 4px; }
 .fontList .sample { font-size: 15px; white-space: nowrap; }
 .fontList .chosen { box-shadow: inset 0 0 0 1px var(--accent); }
-.fontList .marked { background: color-mix(in srgb, var(--accent) 35%, transparent); }
 .range { display: flex; align-items: center; gap: 8px; }
 .range input[type="range"] { width: 110px; padding: 0; }
 .pickerButton { position: relative; max-width: 65%; padding-right: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -324,7 +328,6 @@ button.link { padding: 0; border: 0; background: none; }
 .bubble { container-type: inline-size; position: relative; border: 2px solid var(--accent); border-radius: 12px; box-shadow: 0 4px 16px #0006; }
 .arrow { position: absolute; left: -11px; margin-top: -9px; border: solid transparent; border-width: 7px 9px 7px 0; border-right-color: var(--accent); }
 .themeList .chosen { box-shadow: inset 0 0 0 1px var(--accent); }
-.themeList .marked { background: color-mix(in srgb, var(--accent) 35%, transparent); }
 #settings button:disabled { opacity: 0.5; }
 #settings fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 #settings fieldset:disabled { opacity: 0.5; }
@@ -364,6 +367,7 @@ button.active { border-color: var(--accent); }
 [data-gradients~="control"] :is(.demoInput, #hint) { background: var(--control-image); }
 .themeControls { flex: 1 1 50%; min-height: 0; overflow: hidden auto; padding: 8px 12px 16px; border-top: 1px solid var(--border); }
 #settings details { margin: 8px 0; }
+.closing > summary { list-style-type: disclosure-closed; }
 #settings summary { padding: 4px 0; font-weight: 600; }
 #settings textarea { width: 100%; resize: none; }
 .themeControls .field input[type="text"]:not(.hex) { flex: 1; min-width: 0; max-width: 60%; }

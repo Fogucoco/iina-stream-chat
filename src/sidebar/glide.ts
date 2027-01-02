@@ -1,3 +1,5 @@
+import { moves } from "./motion";
+
 /** The longest way to scroll, in heights of the scrolled area. */
 export const GLIDE_HEIGHTS = 2.5;
 const MIN_MS = 350;
@@ -10,7 +12,7 @@ const easeInOut = (part: number) => (part < 0.5 ? 2 * part * part : 1 - 2 * (1 -
  * time. `share` is the length of the way compared with the longest one. Gives a function that stops it.
  */
 export function glide(share: number, move: (part: number) => void, done: () => void): () => void {
-  const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : MIN_MS + (MAX_MS - MIN_MS) * Math.min(1, share);
+  const duration = moves() ? MIN_MS + (MAX_MS - MIN_MS) * Math.min(1, share) : 0;
   const start = performance.now();
   const step = () => {
     const part = duration ? Math.min(1, (performance.now() - start) / duration) : 1;

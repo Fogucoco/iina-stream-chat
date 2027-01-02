@@ -5,6 +5,8 @@ import type { EmoteMap } from "../core/emotes";
 import type { Translate } from "../core/i18n";
 import type { Message } from "../core/messages";
 import { MESSAGE_LIMIT, messageLength } from "../core/sending";
+import { fade, fold } from "./expand";
+import { Marker } from "./marker";
 
 interface ComposerOptions {
   send(text: string, replyTo: string): void;
@@ -21,6 +23,7 @@ export class Composer {
   private readonly form = byId<HTMLFormElement>("compose");
   private readonly input = byId<HTMLTextAreaElement>("message");
   private readonly list = byId("suggestions");
+  private readonly marker = new Marker(this.list);
   private replyTo: Message | null = null;
   private suggestions: Suggestion[] = [];
   private selected = 0;
@@ -81,7 +84,7 @@ export class Composer {
 
   reply(message: Message | null): void {
     this.replyTo = message;
-    byId("replying").hidden = !message;
+    fold(byId("replying"), message !== null);
     if (!message) return;
     byId("replyingText").textContent = `${this.t("replyingTo")} @${message.localizedName || message.displayName}: ${message.text}`;
     this.input.focus();
@@ -151,8 +154,8 @@ export class Composer {
   private suggestionKey(event: KeyboardEvent): boolean {
     const count = this.suggestions.length;
     switch (event.key) {
-      case "ArrowUp": this.select((this.selected + count - 1) % count); return true;
-      case "ArrowDown": this.select((this.selected + 1) % count); return true;
+      case "ArrowUp": this.select((this.selected + count - 1) % count, true); return true;
+      case "ArrowDown": this.select((this.selected + 1) % count, true); return true;
       case "Enter":
       case "Tab": this.choose(this.selected); return true;
       case "Escape": this.hideSuggestions(); return true;
@@ -214,8 +217,9 @@ export class Composer {
     const { start, query, first } = wordAt(this.input.value, this.input.selectionStart);
     if (!/^[:@]/.test(query)) return this.hideSuggestions();
     this.suggestions = suggest(query, first, this.options.emotes(), this.options.chatters());
+    if (this.suggestions.length === 0) return this.hideSuggestions();
     this.list.dataset.start = String(start);
-    this.list.hidden = this.suggestions.length === 0;
+    fade(this.list, true);
     this.list.replaceChildren(...this.suggestions.map(({ label, emote }, index) => {
       const item = document.createElement("div");
       item.dataset.index = String(index);
@@ -235,16 +239,12 @@ export class Composer {
 
   private hideSuggestions(): void {
     this.suggestions = [];
-    this.list.hidden = true;
-    this.list.replaceChildren();
+    fade(this.list, false, () => this.list.replaceChildren());
   }
 
-  private select(index: number): void {
-    this.list.children[this.selected]?.classList.remove("selected");
+  private select(index: number, glide = false): void {
     this.selected = index;
-    const item = this.list.children[index];
-    item?.classList.add("selected");
-    item?.scrollIntoView({ block: "nearest" });
+    this.marker.move(this.list.children[index] as HTMLElement, glide);
   }
 
   private choose(index: number): void {

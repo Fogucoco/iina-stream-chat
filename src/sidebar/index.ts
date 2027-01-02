@@ -3,7 +3,7 @@ import { channelFromInput, type ChannelRef, type Platform } from "../core/channe
 import { emoteGroups } from "../core/emoteGroups";
 import { languageOf, translator, type Language, type TextKey, type Translate } from "../core/i18n";
 import { channelId, channelUrl, type KickRequest, type ToMain, type ToPage } from "../core/protocol";
-import { parseSettings, type Settings } from "../core/settings";
+import { motionOf, parseSettings, type Settings } from "../core/settings";
 import { colorsFor, DEFAULT_THEME, findTheme, type Theme, type ThemeColors } from "../core/themes";
 import { METRICS } from "../core/watchStats";
 import { TwitchAccount, type AccountOptions } from "./account";
@@ -12,10 +12,13 @@ import { Composer } from "./composer";
 import { glideAndPointTo, linkButton, make, pointTo } from "./dom";
 import { edgeHelp } from "./edgeHelp";
 import { EmoteMenu } from "./emoteMenu";
+import { fade, fold, foldAllDetails, setShown } from "./expand";
 import { InfoLine } from "./infoLine";
 import { keepKeyboardInFields } from "./keyboard";
 import { KickAccount } from "./kickAccount";
 import { KickSession, type AskKick } from "./kickSession";
+import { setMotion } from "./motion";
+import { turnPage } from "./page";
 import { buildRow } from "./rows";
 import { SettingsPanel } from "./settingsPanel";
 import { StatsPanel } from "./statsPanel";
@@ -114,6 +117,7 @@ class App {
     });
     this.emoteMenu = new EmoteMenu(t, {
       groups: (tab, search) => (this.session ? emoteGroups(this.session.emotes, tab, search, this.user?.id ?? "") : []),
+      motion: () => motionOf(this.settings).menu,
       choose: (name) => this.composer.insertWord(name),
       onOpen: () => this.loadOwnEmotes(),
     });
@@ -123,26 +127,26 @@ class App {
       byId("chat"),
       () => this.session?.store.messages.filter((message) => !this.session!.chat.isHidden(message)) ?? [],
       (message) => buildRow(message, { settings: this.settings, colors: this.colors, t, ...this.rowContext() }),
-      (following) => (byId("jump").hidden = following),
+      (following) => fade(byId("jump"), !following),
     );
     this.panel = new SettingsPanel(byId("settings"), t, openUrl, settings, (next) => this.changeSettings(next), Object.values(this.accountPanels).map(({ element }) => element),
-      () => this.themePanel.open(), {
+      () => turnPage(true, () => this.themePanel.open()), {
         open: () => {
-          this.statsPanel.open();
+          turnPage(true, () => this.statsPanel.open());
           post("askStats", {});
         },
         import: (stats) => post("importStats", { json: JSON.stringify(stats) }),
         reset: () => post("resetStats", { metrics: METRICS, channels: [] }),
       });
     this.statsPanel = new StatsPanel(byId("settings"), t, language, {
-      close: () => this.showSettings(true),
+      close: () => turnPage(false, () => this.showSettings(true)),
       reset: (metric, channels) => post("resetStats", { metrics: [metric], channels }),
     });
     this.themePanel = new ThemePanel(byId("settings"), t, {
       settings: () => this.settings,
       mode: () => this.mode,
       change: (next) => this.changeSettings(next),
-      close: () => this.showSettings(true),
+      close: () => turnPage(false, () => this.showSettings(true)),
     });
 
     for (const element of document.querySelectorAll<HTMLElement>("[data-text]")) {
@@ -157,6 +161,7 @@ class App {
     this.panel.notice.append(...this.streamlinkAdvice("streamlinkSettings", "streamlinkSettingsOff"));
     byId<HTMLInputElement>("input").placeholder = t("channelField");
     byId<HTMLTextAreaElement>("message").placeholder = t("messageField");
+    foldAllDetails();
     this.connectControls();
     this.applyLook();
     this.update();
@@ -169,10 +174,12 @@ class App {
     const option = linkButton(this.t(off), () => {
       const settings = byId("settings");
       const cameFromChat = settings.hidden === true;
-      if (cameFromChat) this.showSettings(true);
-      const target = settings.querySelector<HTMLElement>(".streamlinkOption")!;
-      if (cameFromChat) pointTo(target);
-      else glideAndPointTo(settings, target);
+      const target = () => settings.querySelector<HTMLElement>(".streamlinkOption")!;
+      if (!cameFromChat) return glideAndPointTo(settings, target());
+      turnPage(true, () => {
+        this.showSettings(true);
+        pointTo(target());
+      });
     });
     return [make("p", {}, before, link, after), make("small", {}, option)];
   }
@@ -298,14 +305,20 @@ class App {
 
   private connectControls(): void {
     byId("open").onclick = () => this.channel && post("openUrl", { url: channelUrl(this.channel) });
-    byId("gear").onclick = () => this.showSettings(Boolean(byId("settings").hidden));
+    byId("gear").onclick = () => {
+      const show = byId("settings").hidden === true;
+      turnPage(show, () => this.showSettings(show));
+    };
     byId("jump").onclick = () => this.view.glideToBottom();
     byId("change").onclick = () => {
       this.choosing = !this.choosing;
+      if (this.choosing) this.fillForm();
+      if (!byId("main").hidden) fold(byId("empty"), this.choosing);
       this.update();
       if (this.choosing) byId("input").focus();
     };
-    byId("hintClose").onclick = () => this.changeSettings({ ...this.settings, edgeHintSeen: true });
+    byId("hintClose").onclick = () =>
+      fold(byId("hint"), false, { done: () => this.changeSettings({ ...this.settings, edgeHintSeen: true }) });
     byId("form").onsubmit = (event) => {
       event.preventDefault();
       const input = byId<HTMLInputElement>("input");
@@ -314,6 +327,7 @@ class App {
       if (!channel) return;
       input.value = "";
       input.blur();
+      fold(byId("empty"), false);
       this.openChannel(channel);
     };
     byId("chat").addEventListener("contextmenu", (event) => {
@@ -360,14 +374,17 @@ class App {
   }
 
   private changeSettings(settings: Settings): void {
+    const menuChanged = motionOf(settings).menu !== motionOf(this.settings).menu;
     this.settings = settings;
     post("settings", { json: JSON.stringify(settings) });
     this.session?.applySettings(settings);
+    if (menuChanged) this.emoteMenu.refresh();
     this.applyLook();
     this.update();
   }
 
   private applyLook(): void {
+    setMotion(motionOf(this.settings).interface);
     applyTheme(document.documentElement, this.colors, this.theme.layout, this.settings.chatFontSize);
     this.view.reset();
     this.askMacosTheme();
@@ -401,20 +418,26 @@ class App {
     this.update();
   }
 
+  /** The text around the field for a channel. */
+  private fillForm(): void {
+    byId("notice").textContent = this.choosing ? "" : this.t(this.playing ? "notDetected" : "waiting");
+    byId("howToPlay").hidden = this.choosing;
+  }
+
   /** Shows the parts of the page that fit the current state. */
   private update(): void {
-    const { channel, t } = this;
+    const { channel } = this;
     const inSettings = !byId("settings").hidden;
     const showForm = !this.session || this.choosing;
     byId("title").textContent = channel?.name ?? "";
     byId("open").hidden = !channel;
     byId("change").hidden = !this.session;
     byId("main").hidden = inSettings;
-    byId("empty").hidden = !showForm;
-    byId("notice").textContent = this.choosing ? "" : t(this.playing ? "notDetected" : "waiting");
-    byId("howToPlay").hidden = this.choosing;
+    // It can be on its way, and keeps its text until it has closed.
+    setShown(byId("empty"), showForm);
+    if (showForm) this.fillForm();
     this.showStreamlinkAdvice(this.settings.recommendStreamlink);
-    byId("hint").hidden = this.settings.edgeHintSeen;
+    if (this.settings.edgeHintSeen) setShown(byId("hint"), false);
     this.composer.show(this.canWrite);
     if (!this.canWrite) this.emoteMenu.close();
     this.view.invalidate();
