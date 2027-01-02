@@ -132,11 +132,11 @@ class App {
           post("askStats", {});
         },
         import: (stats) => post("importStats", { json: JSON.stringify(stats) }),
-        reset: () => post("resetStats", { metrics: METRICS, channel: "" }),
+        reset: () => post("resetStats", { metrics: METRICS, channels: [] }),
       });
     this.statsPanel = new StatsPanel(byId("settings"), t, language, {
       close: () => this.showSettings(true),
-      reset: (metric, channel) => post("resetStats", { metrics: [metric], channel }),
+      reset: (metric, channels) => post("resetStats", { metrics: [metric], channels }),
     });
     this.themePanel = new ThemePanel(byId("settings"), t, {
       settings: () => this.settings,

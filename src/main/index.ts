@@ -3,7 +3,7 @@ import { channelFromPlayback, type Platform } from "../core/channel";
 import { languageOf, translator } from "../core/i18n";
 import { channelId, type KickRequest, type ToMain, type ToPage } from "../core/protocol";
 import { parseSettings } from "../core/settings";
-import { addAmount, dayKey, mergeStats, parseStats, removeChannel, type WatchStats } from "../core/watchStats";
+import { addAmount, dayKey, mergeStats, parseStats, removeChannels, type WatchStats } from "../core/watchStats";
 import { WatchTime } from "./watchTime";
 
 const { core, event, http, menu, mpv, preferences, sidebar, standaloneWindow, utils } = iina;
@@ -185,9 +185,9 @@ function setUpSidebar(): void {
     writeSent(addAmount(readSent(), channel, 1, dayKey(new Date())));
     sendStats();
   });
-  listen("resetStats", ({ metrics, channel }) => {
-    if (metrics.includes("watched")) watchTime.reset(channel);
-    if (metrics.includes("sent")) writeSent(channel ? removeChannel(readSent(), channel) : { totals: {}, days: {} });
+  listen("resetStats", ({ metrics, channels }) => {
+    if (metrics.includes("watched")) watchTime.reset(channels);
+    if (metrics.includes("sent")) writeSent(removeChannels(readSent(), channels));
     sendStats();
   });
   listen("settings", ({ json }) => {
