@@ -178,7 +178,8 @@ export class ChatView {
     if (!this.gliding) return;
     this.gliding();
     this.gliding = null;
-    this.setAnchor();
+    // Behind the settings, the chat has no scroll position to read.
+    if (this.scroller.clientHeight > 0) this.setAnchor();
     this.invalidate();
   }
 
