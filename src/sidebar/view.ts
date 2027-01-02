@@ -1,4 +1,5 @@
 import type { Message } from "../core/messages";
+import { glide, GLIDE_HEIGHTS } from "./glide";
 
 const OVERSCAN_PX = 600;
 const BOTTOM_SLACK_PX = 4;
@@ -7,11 +8,6 @@ const IDLE_MS = 150;
 /** Where a message that the user jumps to appears, as a part of the height. */
 const JUMP_POSITION = 1 / 3;
 const JUMP_FLASH_MS = 1500;
-/** The longest way that a jump really scrolls, in heights of the chat. It skips the middle of a longer one. */
-const GLIDE_HEIGHTS = 2.5;
-const GLIDE_MS = { min: 350, max: 800 };
-
-const easeInOut = (part: number) => (part < 0.5 ? 2 * part * part : 1 - 2 * (1 - part) * (1 - part));
 
 interface Row {
   element: HTMLElement;
@@ -38,8 +34,8 @@ export class ChatView {
   private base = 0;
   private correctBase = false;
   private frame = 0;
-  /** The next step of a jump, or 0. */
-  private glideFrame = 0;
+  /** Stops a jump on its way. */
+  private gliding: (() => void) | null = null;
   private idleTimer = 0;
   private lastScrollTop = 0;
   private width = 0;
@@ -126,31 +122,23 @@ export class ChatView {
     const wanted = () => Math.min(viewport * JUMP_POSITION, this.heightAbove(message.key));
     const way = from.offset + this.heightAbove(message.key) - this.heightAbove(from.key) - wanted();
     const longest = viewport * GLIDE_HEIGHTS;
+    // A longer way skips its middle, at full speed.
     const distance = Math.max(-longest, Math.min(longest, way));
-    const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0
-      : GLIDE_MS.min + (GLIDE_MS.max - GLIDE_MS.min) * (Math.abs(distance) / longest);
-    const start = performance.now();
-    const step = () => {
-      const part = duration ? Math.min(1, (performance.now() - start) / duration) : 1;
-      const moved = distance * easeInOut(part);
-      this.anchor = part < 0.5 ? { key: from.key, offset: from.offset - moved }
-        : { key: message.key, offset: wanted() + distance - moved };
+    this.gliding = glide(Math.abs(distance) / longest, (part) => {
+      this.anchor = part < 0.5 ? { key: from.key, offset: from.offset - distance * part }
+        : { key: message.key, offset: wanted() + distance * (1 - part) };
       this.correctBase = true;
       this.render();
-      if (part < 1) {
-        this.glideFrame = requestAnimationFrame(step);
-        return;
-      }
+    }, () => {
       this.stopGlide();
       this.flash(message);
-    };
-    step();
+    });
   }
 
   private stopGlide(): void {
-    if (!this.glideFrame) return;
-    cancelAnimationFrame(this.glideFrame);
-    this.glideFrame = 0;
+    if (!this.gliding) return;
+    this.gliding();
+    this.gliding = null;
     this.setAnchor();
     this.invalidate();
   }
@@ -185,7 +173,7 @@ export class ChatView {
     const { scrollTop, scrollHeight, clientHeight } = this.scroller;
     if (Math.abs(scrollTop - this.lastScrollTop) < 1) return;
     this.lastScrollTop = scrollTop;
-    if (this.glideFrame) return;
+    if (this.gliding) return;
     this.setFollowing(scrollHeight - scrollTop - clientHeight < BOTTOM_SLACK_PX);
     if (!this.following) this.setAnchor();
     this.invalidate();
