@@ -7,6 +7,11 @@ const IDLE_MS = 150;
 /** Where a message that the user jumps to appears, as a part of the height. */
 const JUMP_POSITION = 1 / 3;
 const JUMP_FLASH_MS = 1500;
+/** The longest way that a jump really scrolls, in heights of the chat. It skips the middle of a longer one. */
+const GLIDE_HEIGHTS = 2.5;
+const GLIDE_MS = { min: 350, max: 800 };
+
+const easeInOut = (part: number) => (part < 0.5 ? 2 * part * part : 1 - 2 * (1 - part) * (1 - part));
 
 interface Row {
   element: HTMLElement;
@@ -33,6 +38,8 @@ export class ChatView {
   private base = 0;
   private correctBase = false;
   private frame = 0;
+  /** The next step of a jump, or 0. */
+  private glideFrame = 0;
   private idleTimer = 0;
   private lastScrollTop = 0;
   private width = 0;
@@ -46,6 +53,8 @@ export class ChatView {
     this.list.className = "rows";
     scroller.append(this.top, this.list, this.bottom);
     scroller.addEventListener("scroll", () => this.scrolled(), { passive: true });
+    // The user's own scrolling goes first.
+    for (const type of ["wheel", "pointerdown"]) scroller.addEventListener(type, () => this.stopGlide(), { passive: true });
     document.addEventListener("visibilitychange", () => this.invalidate());
     this.resizes = new ResizeObserver((entries) => this.resized(entries));
     this.resizes.observe(scroller);
@@ -74,6 +83,7 @@ export class ChatView {
   }
 
   toBottom(): void {
+    this.stopGlide();
     this.setFollowing(true);
     this.invalidate();
   }
@@ -92,17 +102,66 @@ export class ChatView {
     const message = this.find(id);
     if (!message) return;
     this.setFollowing(false);
-    if (!this.inSight(message)) {
-      this.anchor = { key: message.key, offset: this.scroller.clientHeight * JUMP_POSITION };
-      this.correctBase = true;
-      this.render();
-    }
-    // Near either end of the chat, the message cannot be at the wanted position.
+    this.stopGlide();
     this.setAnchor();
-    this.invalidate();
+    if (this.inSight(message)) this.flash(message);
+    else this.glideTo(message);
+  }
+
+  private flash(message: Message): void {
     this.rows.get(message.key)?.element.animate({
       boxShadow: ["inset 0 0 0 100vh color-mix(in srgb, var(--accent) 40%, transparent)", "inset 0 0 0 100vh transparent"],
     }, { duration: JUMP_FLASH_MS, easing: "ease-in" });
+  }
+
+  /**
+   * Scrolls by moving the anchor: in the first half the message that was at the top, in the second half the wanted one.
+   * So it arrives exactly, although the heights of rows that were never drawn are only estimates.
+   */
+  private glideTo(message: Message): void {
+    const from = this.anchor;
+    if (!from) return;
+    const viewport = this.scroller.clientHeight;
+    // The first messages cannot be lower than the beginning of the chat allows.
+    const wanted = () => Math.min(viewport * JUMP_POSITION, this.heightAbove(message.key));
+    const way = from.offset + this.heightAbove(message.key) - this.heightAbove(from.key) - wanted();
+    const longest = viewport * GLIDE_HEIGHTS;
+    const distance = Math.max(-longest, Math.min(longest, way));
+    const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0
+      : GLIDE_MS.min + (GLIDE_MS.max - GLIDE_MS.min) * (Math.abs(distance) / longest);
+    const start = performance.now();
+    const step = () => {
+      const part = duration ? Math.min(1, (performance.now() - start) / duration) : 1;
+      const moved = distance * easeInOut(part);
+      this.anchor = part < 0.5 ? { key: from.key, offset: from.offset - moved }
+        : { key: message.key, offset: wanted() + distance - moved };
+      this.correctBase = true;
+      this.render();
+      if (part < 1) {
+        this.glideFrame = requestAnimationFrame(step);
+        return;
+      }
+      this.stopGlide();
+      this.flash(message);
+    };
+    step();
+  }
+
+  private stopGlide(): void {
+    if (!this.glideFrame) return;
+    cancelAnimationFrame(this.glideFrame);
+    this.glideFrame = 0;
+    this.setAnchor();
+    this.invalidate();
+  }
+
+  private heightAbove(key: number): number {
+    let sum = 0;
+    for (const message of this.items) {
+      if (message.key === key) break;
+      sum += this.height(message);
+    }
+    return sum;
   }
 
   private inSight(message: Message): boolean {
@@ -126,6 +185,7 @@ export class ChatView {
     const { scrollTop, scrollHeight, clientHeight } = this.scroller;
     if (Math.abs(scrollTop - this.lastScrollTop) < 1) return;
     this.lastScrollTop = scrollTop;
+    if (this.glideFrame) return;
     this.setFollowing(scrollHeight - scrollTop - clientHeight < BOTTOM_SLACK_PX);
     if (!this.following) this.setAnchor();
     this.invalidate();
