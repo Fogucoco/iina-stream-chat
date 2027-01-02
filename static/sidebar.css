@@ -282,6 +282,10 @@ button.link { padding: 0; border: 0; background: none; }
 .item .remove { order: 1; margin-left: auto; }
 .item .error { order: 2; flex-basis: 100%; }
 .flags { display: flex; flex-wrap: wrap; gap: 0 12px; flex-basis: 100%; }
+/* The line shows that the lists belong to the heading above. */
+.ownHighlights { margin-left: 6px; padding-left: 12px; border-left: 2px solid var(--border); }
+.ownHighlights h4 { margin: 0; font-weight: normal; }
+.ownHighlights .add { padding: 2px 8px; }
 .wide { width: 100%; margin: 6px 0; }
 .danger { width: 100%; margin-top: 20px; }
 .about { flex: none; width: 18px; height: 18px; padding: 0; border-color: var(--muted); border-radius: 50%; background: none; color: var(--muted); font: italic 600 11px/1 ui-serif, serif; }
