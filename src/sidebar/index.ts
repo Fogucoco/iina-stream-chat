@@ -299,7 +299,7 @@ class App {
   private connectControls(): void {
     byId("open").onclick = () => this.channel && post("openUrl", { url: channelUrl(this.channel) });
     byId("gear").onclick = () => this.showSettings(Boolean(byId("settings").hidden));
-    byId("jump").onclick = () => this.view.toBottom();
+    byId("jump").onclick = () => this.view.glideToBottom();
     byId("change").onclick = () => {
       this.choosing = !this.choosing;
       this.update();
@@ -327,11 +327,24 @@ class App {
     byId("chat").addEventListener("click", (event) => {
       const button = (event.target as Element).closest(".replyButton");
       if (button) return this.composer.reply(this.view.messageAt(button) ?? null);
+      // The end of a selection is a click too.
+      if (getSelection()?.isCollapsed === false) return;
       const url = (event.target as Element).closest<HTMLElement>("[data-url]")?.dataset.url;
-      if (url && getSelection()?.isCollapsed !== false) post("openUrl", { url });
+      if (url) return post("openUrl", { url });
+      const reply = (event.target as Element).closest(".reply");
+      if (reply) this.view.jumpTo(this.answeredId(reply));
+    });
+    // Only now is it known whether the answered message is still, or already, in the chat.
+    byId("chat").addEventListener("pointerover", (event) => {
+      const reply = (event.target as Element).closest(".reply");
+      reply?.classList.toggle("jump", this.view.has(this.answeredId(reply)));
     });
     iinaDark.addEventListener("change", () => this.applyLook());
     setInterval(() => this.askMacosTheme(), MACOS_THEME_INTERVAL_MS);
+  }
+
+  private answeredId(reply: Element): string {
+    return this.view.messageAt(reply)?.reply?.id ?? "";
   }
 
   private showSettings(show: boolean): void {

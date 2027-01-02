@@ -188,11 +188,11 @@ export class TwitchChat extends Chat<IrcMessage> {
     if (!parentId) return undefined;
     const parent = store.find(parentId);
     if (parent) {
-      return { userId: parent.userId, name: parent.localizedName || parent.displayName, color: parent.color, text: parent.text, action: parent.action };
+      return { id: parentId, userId: parent.userId, name: parent.localizedName || parent.displayName, color: parent.color, text: parent.text, action: parent.action };
     }
     const name = tags.get("reply-parent-display-name");
     const text = tags.get("reply-parent-msg-body");
-    return name && text !== undefined ? { userId: tags.get("reply-parent-user-id"), name, text, action: false } : undefined;
+    return name && text !== undefined ? { id: parentId, userId: tags.get("reply-parent-user-id"), name, text, action: false } : undefined;
   }
 
   private noticeType({ tags }: IrcMessage): string {
