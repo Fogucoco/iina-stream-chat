@@ -5,7 +5,7 @@ import {
   MODES, newTheme, parseColor, READABLE_CONTRAST, readTheme, resolveColors, STOP_LIMITS, suggestGradient, surfaceOf, TRANSPARENCY_LIMITS, withColor, withGlass, withGradient,
   type ColorKey, type Gradient, type Mode, type Theme, type ThemeColors, type ThemeLayout,
 } from "../core/themes";
-import { confirmButton, copyButton, make, pageBar } from "./dom";
+import { confirmButton, copyButton, glideAndPointTo, make, pageBar, stopGliding } from "./dom";
 import { FontPicker } from "./fontPicker";
 import { ThemePicker } from "./themePicker";
 import { ThemePreview } from "./themePreview";
@@ -19,7 +19,6 @@ interface ThemePanelOptions {
 }
 
 const SAVE_DELAY_MS = 400;
-const FLASH_MS = 800;
 const FLAGS = ["inset", "bar", "hover", "smallTime", "dimHistory", "separators", "alternate"] as const;
 
 /** Which color an element of the preview shows. */
@@ -101,6 +100,7 @@ export class ThemePanel {
   }
 
   private show(backTo: string, goBack: () => void, title: string, ...content: HTMLElement[]): void {
+    stopGliding();
     this.title.textContent = title;
     this.root.classList.add("page", "themes");
     this.root.replaceChildren(pageBar(backTo, goBack, this.title), ...content);
@@ -109,6 +109,7 @@ export class ThemePanel {
 
   /** Leaves the settings, or goes back to their first page. */
   leave(): void {
+    stopGliding();
     this.save();
     this.preview.clear();
     this.root.classList.remove("page", "themes");
@@ -474,8 +475,6 @@ export class ThemePanel {
     if (!row) return;
     const details = row.closest("details");
     if (details) details.open = true;
-    row.scrollIntoView({ block: "center" });
-    row.classList.add("flash");
-    setTimeout(() => row.classList.remove("flash"), FLASH_MS);
+    glideAndPointTo(this.controls, row);
   }
 }
