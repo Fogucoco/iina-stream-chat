@@ -99,12 +99,15 @@ export class SettingsPanel {
         ...EVENT_HIGHLIGHTS.map((event) =>
           this.toggle(t(event === "announcement" ? "announcementHighlight" : event), this.settings.eventHighlights[event], (on) =>
             this.set("eventHighlights", { ...this.settings.eventHighlights, [event]: on }))),
-        this.list("words", "highlightPhrases", { pattern: "", regex: false, caseSensitive: false, color: HIGHLIGHT_COLOR },
-          (item, save) => [this.pattern(item, save), this.color(item, save), this.flags(item, save)]),
-        this.list("users", "highlightUsers", { name: "", color: HIGHLIGHT_COLOR },
-          (item, save) => [this.text(item.name, t("userName"), (name) => save({ name: name.trim().replace(/^@/, "") })), this.color(item, save)]),
-        this.list("badges", "highlightBadges", { badge: "moderator", color: HIGHLIGHT_COLOR },
-          (item, save) => [this.dropdown(BADGES.map(([label, id]) => [id, label]), item.badge, (badge) => save({ badge })), this.color(item, save)]),
+        make("h3", { textContent: t("ownHighlights") }),
+        make("div", { className: "ownHighlights" },
+          this.list("words", "highlightPhrases", { pattern: "", regex: false, caseSensitive: false, color: HIGHLIGHT_COLOR },
+            (item, save) => [this.pattern(item, save), this.color(item, save), this.flags(item, save)]),
+          this.list("users", "highlightUsers", { name: "", color: HIGHLIGHT_COLOR },
+            (item, save) => [this.text(item.name, t("userName"), (name) => save({ name: name.trim().replace(/^@/, "") })), this.color(item, save)]),
+          this.list("badges", "highlightBadges", { badge: "moderator", color: HIGHLIGHT_COLOR },
+            (item, save) => [this.dropdown(BADGES.map(([label, id]) => [id, label]), item.badge, (badge) => save({ badge })), this.color(item, save)]),
+        ),
       ),
       section("ignores",
         make("p", { className: "hint", textContent: t("ignoreHint") }),
@@ -268,7 +271,7 @@ export class SettingsPanel {
         draw();
         root.querySelector<HTMLElement>(".item:last-of-type input[type=text]")?.focus();
       };
-      root.replaceChildren(...(title ? [make("h3", { textContent: this.t(title) })] : []), ...rows, add);
+      root.replaceChildren(...(title ? [make("div", { className: "field" }, make("h4", { textContent: this.t(title) }), add), ...rows] : [...rows, add]));
     };
     draw();
     return root;
