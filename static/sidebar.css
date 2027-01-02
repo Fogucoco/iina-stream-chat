@@ -88,6 +88,12 @@ button:hover { border-color: var(--muted); }
 #notice:empty { display: none; }
 #form { display: flex; gap: 6px; }
 #input { flex: 1; min-width: 0; }
+#howToPlay { margin-top: 16px; color: var(--muted); }
+#howToPlay p { margin: 0 0 8px; }
+.advice { color: var(--muted); }
+.advice small { font-size: 11px; }
+.advice button { text-align: left; }
+#settings > .advice { margin-top: 12px; }
 
 #chat {
   flex: 1;
@@ -153,6 +159,7 @@ button:hover { border-color: var(--muted); }
 .mention { font-weight: bold; }
 .link { color: var(--link); cursor: pointer; }
 .link:hover { text-decoration: underline; text-decoration-color: var(--link); }
+button.link { padding: 0; border: 0; background: none; }
 [data-gradients~="link"] .link { color: transparent; background: var(--link-image) text; }
 .reply {
   overflow: hidden;
@@ -363,7 +370,8 @@ button.active { border-color: var(--accent); }
 .color { margin-left: auto; display: flex; align-items: center; gap: 6px; }
 .color .hex { width: 78px; font-family: ui-monospace, monospace; }
 .color input[type="color"] { width: 32px; height: 24px; padding: 1px; }
-.flash { border-radius: 4px; background: color-mix(in srgb, var(--accent) 40%, transparent); }
+/* For the highlight behind them. */
+[data-color], .streamlinkOption { border-radius: 4px; }
 /* Half a line at the bottom shows that there is more to scroll to. */
 #settings .exported { height: calc(9.5 * 16px + 5px); margin-bottom: 6px; color: var(--muted); font: 11px/16px ui-monospace, monospace; }
 

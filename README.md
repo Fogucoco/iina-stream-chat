@@ -30,6 +30,15 @@ Best with [Streamlink to IINA](https://github.com/Fogucoco/streamlink-to-iina-gu
 4. Quit IINA with Command-Q, then open a Twitch or Kick channel in your browser and start it with [Streamlink to IINA](https://github.com/Fogucoco/streamlink-to-iina-gui).
 
    <details>
+   <summary>Or open the link in IINA, without Streamlink</summary>
+
+   Choose **File > Open URL…** in IINA and paste the link to the channel, such as `https://www.twitch.tv/some_channel`.
+
+   Twitch ads then play in the video, and even a short loss of connection can end the stream. Streamlink skips the ads and survives short losses.
+
+   </details>
+
+   <details>
    <summary>Or start it from the terminal, without the app</summary>
 
    Change only the first line:

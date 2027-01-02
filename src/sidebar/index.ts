@@ -9,6 +9,7 @@ import { METRICS } from "../core/watchStats";
 import { TwitchAccount, type AccountOptions } from "./account";
 import { KickPanel, TwitchPanel } from "./accountPanel";
 import { Composer } from "./composer";
+import { glideAndPointTo, linkButton, make, pointTo } from "./dom";
 import { edgeHelp } from "./edgeHelp";
 import { EmoteMenu } from "./emoteMenu";
 import { InfoLine } from "./infoLine";
@@ -64,6 +65,7 @@ const readAccount = (platform: Platform) =>
   });
 
 const MACOS_THEME_INTERVAL_MS = 5000;
+const STREAMLINK_TO_IINA_URL = "https://github.com/Fogucoco/streamlink-to-iina-gui";
 /** As in Chatterino. */
 const LIVE_INTERVAL_MS = 30_000;
 const LIVE_RETRY_MS = 2000;
@@ -151,11 +153,39 @@ class App {
       element.setAttribute("aria-label", element.title);
     }
     byId("hintText").append(edgeHelp(t));
+    byId("streamlinkHint").append(...this.streamlinkAdvice("streamlinkHint", "streamlinkHintOff"));
+    this.panel.notice.append(...this.streamlinkAdvice("streamlinkSettings", "streamlinkSettingsOff"));
     byId<HTMLInputElement>("input").placeholder = t("channelField");
     byId<HTMLTextAreaElement>("message").placeholder = t("messageField");
     this.connectControls();
     this.applyLook();
     this.update();
+  }
+
+  /** The advice, and a link to the option that turns it off. */
+  private streamlinkAdvice(text: TextKey, off: TextKey): HTMLElement[] {
+    const [before = "", after = ""] = this.t(text, "\n").split("\n");
+    const link = linkButton("Streamlink to IINA", () => post("openUrl", { url: STREAMLINK_TO_IINA_URL }));
+    const option = linkButton(this.t(off), () => {
+      const settings = byId("settings");
+      const cameFromChat = settings.hidden === true;
+      if (cameFromChat) this.showSettings(true);
+      const target = settings.querySelector<HTMLElement>(".streamlinkOption")!;
+      if (cameFromChat) pointTo(target);
+      else glideAndPointTo(settings, target);
+    });
+    return [make("p", {}, before, link, after), make("small", {}, option)];
+  }
+
+  private showStreamlinkAdvice(show: boolean): void {
+    byId("streamlinkHint").hidden = !show;
+    const { notice } = this.panel;
+    if (notice.hidden === !show) return;
+    // The option is further down the same page and must stay under the pointer.
+    const settings = byId("settings");
+    const { scrollTop, scrollHeight } = settings;
+    notice.hidden = !show;
+    settings.scrollTop = scrollTop + settings.scrollHeight - scrollHeight;
   }
 
   private rowContext() {
@@ -369,6 +399,8 @@ class App {
     byId("main").hidden = inSettings;
     byId("empty").hidden = !showForm;
     byId("notice").textContent = this.choosing ? "" : t(this.playing ? "notDetected" : "waiting");
+    byId("howToPlay").hidden = this.choosing;
+    this.showStreamlinkAdvice(this.settings.recommendStreamlink);
     byId("hint").hidden = this.settings.edgeHintSeen;
     this.composer.show(this.canWrite);
     if (!this.canWrite) this.emoteMenu.close();
