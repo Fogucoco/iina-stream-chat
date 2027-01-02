@@ -46,6 +46,8 @@ interface StatsOptions {
 
 export class SettingsPanel {
   private stats: AllStats | null = null;
+  /** Stays at the top; the page fills it. */
+  readonly notice = make("div", { className: "advice" });
 
   constructor(
     private readonly root: HTMLElement,
@@ -71,6 +73,7 @@ export class SettingsPanel {
     const section = (title: TextKey, ...rows: Node[]) => make("section", {}, make("h2", { textContent: t(title) }), ...rows);
 
     this.root.replaceChildren(
+      this.notice,
       ...this.accounts,
       section("appearance",
         ...this.themes(),

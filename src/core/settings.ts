@@ -68,7 +68,7 @@ export interface Settings {
   /** Not in Chatterino. */
   delaySeconds: number;
   autoOpen: boolean;
-  /** Shows advice about Streamlink to IINA while no chat is open. */
+  /** Shows advice about Streamlink to IINA at the top of the settings and while no chat is open. */
   recommendStreamlink: boolean;
   hotkey: string;
   edgeHintSeen: boolean;

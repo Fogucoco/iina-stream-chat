@@ -90,8 +90,10 @@ button:hover { border-color: var(--muted); }
 #input { flex: 1; min-width: 0; }
 #howToPlay { margin-top: 16px; color: var(--muted); }
 #howToPlay p { margin: 0 0 8px; }
-#howToPlay small { font-size: 11px; }
-#howToPlay button { text-align: left; }
+.advice { color: var(--muted); }
+.advice small { font-size: 11px; }
+.advice button { text-align: left; }
+#settings > .advice { margin-top: 12px; }
 
 #chat {
   flex: 1;
