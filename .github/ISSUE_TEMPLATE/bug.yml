@@ -22,7 +22,7 @@ body:
       label: How do you open the stream?
       options:
         - Streamlink to IINA
-        - Streamlink from the terminal
+        - streamlink from the terminal, without the app
         - A link opened in IINA
         - Something else
     validations:
