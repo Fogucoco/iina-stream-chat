@@ -3,7 +3,7 @@ import type { Emote, ImageSet } from "../core/emotes";
 import { formatTime, type Translate } from "../core/i18n";
 import type { Message } from "../core/messages";
 import type { PaintStore } from "../core/paints";
-import type { Settings } from "../core/settings";
+import { motionOf, type Settings } from "../core/settings";
 import { chatColor, colorImage, nameColor, type ThemeColors } from "../core/themes";
 import type { Word } from "../core/words";
 
@@ -135,7 +135,7 @@ function wordElement(word: Word, context: RowContext): Node {
       img.className = "gif";
       img.alt = img.title = word.text;
       img.height = 100;
-      const file = settings.animateEmotes ? ".webp" : "_s.gif";
+      const file = motionOf(settings).emotes ? ".webp" : "_s.gif";
       img.srcset = `${url}/100${file} 1x, ${url}/200${file} 2x`;
       img.onerror = () => img.replaceWith(word.text);
       return img;
@@ -144,7 +144,7 @@ function wordElement(word: Word, context: RowContext): Node {
       if (!settings.emotes) return document.createTextNode(word.emotes.map((emote) => emote.name).join(" "));
       const element = span(word.big ? "emote big" : "emote");
       element.title = word.emotes.map(emoteTitle).join("\n\n");
-      element.append(...word.emotes.map((emote) => image(emote, settings.animateEmotes, emote.name)));
+      element.append(...word.emotes.map((emote) => image(emote, motionOf(settings).emotes, emote.name)));
       return element;
     }
   }
@@ -215,7 +215,7 @@ export function buildRow(message: Message, context: RowContext): HTMLElement {
   const body = span("body");
   if (message.kind === "chat") {
     for (const badge of [...message.badges, ...context.badges.thirdParty(message.userId)]) {
-      row.append(badgeElement(badge, settings.animateEmotes), " ");
+      row.append(badgeElement(badge, motionOf(settings).emotes), " ");
     }
     row.append(nameElement(message, context), message.action ? " " : span("colon", ":"), message.action ? "" : " ");
     if (message.action && message.color) body.style.color = nameColor(message.color, colors);

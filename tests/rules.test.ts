@@ -3,7 +3,7 @@ import { randomColor, readableColor } from "../src/core/color";
 import { compileRule, makeHighlighter } from "../src/core/highlights";
 import { formatDuration, formatTime, languageOf, translator } from "../src/core/i18n";
 import { makeIgnoreRules } from "../src/core/ignores";
-import { DEFAULT_SETTINGS, exportSettings, parseSettings, readSettings, RESET_GROUPS, resetSettings, type EventHighlight, type Settings } from "../src/core/settings";
+import { DEFAULT_SETTINGS, exportSettings, motionOf, parseSettings, readSettings, RESET_GROUPS, resetSettings, type EventHighlight, type Settings } from "../src/core/settings";
 import { newTheme } from "../src/core/themes";
 
 const rule = { regex: false, caseSensitive: false };
@@ -107,6 +107,20 @@ describe("settings", () => {
   });
 });
 
+describe("motion", () => {
+  it("follows the main switch", () => {
+    const all: Settings = { ...DEFAULT_SETTINGS, menuEmotes: "all" };
+    expect(motionOf(all)).toEqual({ interface: true, emotes: true, menu: "all" });
+    expect(motionOf({ ...all, animations: false })).toEqual({ interface: false, emotes: false, menu: "never" });
+    expect(motionOf({ ...all, animateInterface: false })).toEqual({ interface: false, emotes: true, menu: "all" });
+  });
+
+  it("keeps earlier settings and refuses unknown modes", () => {
+    expect(motionOf(parseSettings('{"animateEmotes":false}'))).toEqual({ interface: true, emotes: false, menu: "hover" });
+    expect(parseSettings('{"menuEmotes":"often"}').menuEmotes).toBe("hover");
+  });
+});
+
 describe("reset", () => {
   const theme = { ...newTheme("Mine", []), id: "custom-1" };
   const mine: Settings = { ...DEFAULT_SETTINGS, chatFontSize: 20, autoOpen: true, themes: [theme], darkTheme: theme.id };
@@ -132,6 +146,13 @@ describe("settings as text", () => {
     const once = readSettings(text)!.apply(DEFAULT_SETTINGS, true);
     expect(once).toEqual({ ...mine, edgeHintSeen: false });
     expect(readSettings(text)!.apply(once, true)).toEqual(once);
+  });
+
+  it("keeps the advice about Streamlink on for earlier settings, and carries the choice along", () => {
+    expect(parseSettings("{}").recommendStreamlink).toBe(true);
+    const off = { ...mine, recommendStreamlink: false };
+    expect(readSettings(exportSettings(off, true, null))!.apply(DEFAULT_SETTINGS, true).recommendStreamlink).toBe(false);
+    expect(resetSettings(off, ["behavior"]).recommendStreamlink).toBe(true);
   });
 
   it("can leave themes out on either side, keeping the themes in use", () => {

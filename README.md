@@ -4,13 +4,20 @@ An [IINA](https://iina.io) plugin that shows live Twitch and Kick chat in the pl
 
 ![Twitch chat with emotes and badges in the sidebar beside the video](docs/chat.png)
 
+| Chat with emotes | Settings and themes | Your own theme |
+| --- | --- | --- |
+| ![Writing a message with emotes from the suggestions and from the emote menu](docs/chat.gif) | ![Choosing a theme with a preview and adding a word to highlight](docs/settings.gif) | ![Changing the colors of a theme in the editor](docs/theme-editor.gif) |
+
 <sub>The chat is drawn by the plugin with sample messages. The window and the game are an illustration.</sub>
 
+## Requirements
+
+- **[IINA](https://iina.io) 1.5.0 or later.** The chat itself needs nothing else.
+- **[Streamlink](https://streamlink.github.io/install.html)**, recommended for playing the streams. Best with [Streamlink to IINA](https://github.com/Fogucoco/streamlink-to-iina-gui), a small app that opens the stream from your browser in IINA.
+
+The plugin contains no third-party libraries and has no server of its own. It connects directly to Twitch or Kick, to 7TV, BetterTTV and FrankerFaceZ for emotes, to Chatterino for badges, to pajbot.com and Giphy for emoji and GIF pictures, and to [recent-messages](https://recent-messages.robotty.de) for the Twitch message history.
+
 ## Quick start
-
-You need IINA 1.5.0 or later and [Streamlink](https://streamlink.github.io/install.html).
-
-Best with [Streamlink to IINA](https://github.com/Fogucoco/streamlink-to-iina-gui), a small app that opens the stream from your browser in IINA.
 
 1. In IINA, open **Settings > Plugins > Get Plugins…**, choose **Stream Chat** under **Community Plugins** and click **Install**.
 
@@ -28,6 +35,15 @@ Best with [Streamlink to IINA](https://github.com/Fogucoco/streamlink-to-iina-gu
 2. Enable the plugin.
 3. Turn off **Edge-to-Edge Video** in IINA, otherwise the sidebar covers the video. The plugin shows how.
 4. Quit IINA with Command-Q, then open a Twitch or Kick channel in your browser and start it with [Streamlink to IINA](https://github.com/Fogucoco/streamlink-to-iina-gui).
+
+   <details>
+   <summary>Or open the link in IINA, without Streamlink</summary>
+
+   Choose **File > Open URL…** in IINA and paste the link to the channel, such as `https://www.twitch.tv/some_channel`.
+
+   Twitch ads then play in the video, and even a short loss of connection can end the stream. Streamlink skips the ads and survives short losses.
+
+   </details>
 
    <details>
    <summary>Or start it from the terminal, without the app</summary>
@@ -50,7 +66,7 @@ Best with [Streamlink to IINA](https://github.com/Fogucoco/streamlink-to-iina-gu
 ## About
 
 > [!NOTE]
-> This plugin is entirely vibe-coded. Contributions are welcome. There are no specific rules for them, so just follow common best practices.
+> This plugin is entirely vibe-coded. Contributions are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - **No login needed to read.** Add one to write in chat.
 - **Emotes:** Twitch, Kick, 7TV, BetterTTV and FrankerFaceZ.
@@ -92,6 +108,7 @@ Of Kick's own emotes, you can send only those that everybody has.
 | Tab, `:` or `@` | Complete emotes and names |
 | Right-click a name | Mention that person |
 | Hover over a message | Show the reply button |
+| Click the line above a reply | Go to the original message |
 
 ## Piped streams
 

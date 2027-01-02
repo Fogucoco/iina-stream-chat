@@ -1,0 +1,42 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens?
+      description: What did you do, what did you expect, and what happened instead? A screenshot helps.
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options: [Twitch, Kick, Both, Neither]
+    validations:
+      required: true
+  - type: dropdown
+    id: player
+    attributes:
+      label: How do you open the stream?
+      options:
+        - Streamlink to IINA
+        - Streamlink from the terminal
+        - A link opened in IINA
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: channel
+    attributes:
+      label: Channel
+      description: If it happens only on some channels.
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Of the plugin (IINA > Settings > Plugins), IINA and macOS.
+      placeholder: Plugin 1.0.0, IINA 1.5.2, macOS 26.1
+    validations:
+      required: true

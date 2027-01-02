@@ -5,8 +5,10 @@ import {
   MODES, newTheme, parseColor, READABLE_CONTRAST, readTheme, resolveColors, STOP_LIMITS, suggestGradient, surfaceOf, TRANSPARENCY_LIMITS, withColor, withGlass, withGradient,
   type ColorKey, type Gradient, type Mode, type Theme, type ThemeColors, type ThemeLayout,
 } from "../core/themes";
-import { confirmButton, copyButton, make, pageBar } from "./dom";
+import { confirmButton, copyButton, glideAndPointTo, make, pageBar, stopGliding } from "./dom";
+import { fold, openDetails } from "./expand";
 import { FontPicker } from "./fontPicker";
+import { turnPage } from "./page";
 import { ThemePicker } from "./themePicker";
 import { ThemePreview } from "./themePreview";
 
@@ -19,7 +21,6 @@ interface ThemePanelOptions {
 }
 
 const SAVE_DELAY_MS = 400;
-const FLASH_MS = 800;
 const FLAGS = ["inset", "bar", "hover", "smallTime", "dimHistory", "separators", "alternate"] as const;
 
 /** Which color an element of the preview shows. */
@@ -91,16 +92,21 @@ export class ThemePanel {
   }
 
   private openEditor(theme: Theme): void {
+    turnPage(true, () => this.drawEditor(theme));
+  }
+
+  private drawEditor(theme: Theme): void {
     this.theme = theme;
     this.oldGradients.clear();
     this.mode = theme.modes.includes(this.options.mode()) ? this.options.mode() : theme.modes[0]!;
-    this.show(this.t("themes"), () => this.open(), theme.name, this.preview.element, this.controls);
+    this.show(this.t("themes"), () => turnPage(false, () => this.open()), theme.name, this.preview.element, this.controls);
     this.drawPreview();
     this.drawControls();
     this.preview.scrollTop = 0;
   }
 
   private show(backTo: string, goBack: () => void, title: string, ...content: HTMLElement[]): void {
+    stopGliding();
     this.title.textContent = title;
     this.root.classList.add("page", "themes");
     this.root.replaceChildren(pageBar(backTo, goBack, this.title), ...content);
@@ -109,6 +115,7 @@ export class ThemePanel {
 
   /** Leaves the settings, or goes back to their first page. */
   leave(): void {
+    stopGliding();
     this.save();
     this.preview.clear();
     this.root.classList.remove("page", "themes");
@@ -151,7 +158,7 @@ export class ThemePanel {
     const settings = this.options.settings();
     const next = { ...settings, themes: settings.themes.filter(({ id }) => id !== this.theme.id) };
     this.options.change(repairThemes(next));
-    this.open();
+    turnPage(false, () => this.open());
   }
 
   private button(label: TextKey, act: () => void): HTMLButtonElement {
@@ -284,13 +291,13 @@ export class ThemePanel {
       /** Only a different number of colors needs new controls; the others stay, so that an open color picker does too. */
       const drawStops = () => {
         const count = gradient()?.stops.length ?? 0;
-        stops.hidden = !count;
         if (count !== shown) {
           shown = count;
           stopUpdates = [];
-          stops.replaceChildren(...(count ? this.gradientControls(count, () => gradient()!, set, stopUpdates) : []));
+          if (count) stops.replaceChildren(...this.gradientControls(count, () => gradient()!, set, stopUpdates));
         }
         for (const one of stopUpdates) one();
+        fold(stops, count > 0, { done: () => stops.replaceChildren() });
       };
 
       updates.push(() => {
@@ -304,9 +311,12 @@ export class ThemePanel {
         auto.classList.toggle("active", extra && !colors()[key]);
         drawStops();
       });
+      // The full names of two colors do not fit beside their controls.
+      const short = key === "muted" || key === "control";
+      const label = make("span", { textContent: t(short ? `colorShort_${key}` : `color_${key}`), title: short ? t(`color_${key}`) : "" });
       // Not a label: a click on its text would press the first control, "Auto".
       const element = make("div", { className: "colorRow" },
-        make("div", { className: "field" }, t(`color_${key}`),
+        make("div", { className: "field" }, label,
           make("span", { className: "color" }, ...(extra ? [auto] : []), plain.hex, plain.picker, make("span", { className: "kinds" }, solid, mixed))),
         stops);
       element.dataset.color = key;
@@ -468,14 +478,19 @@ export class ThemePanel {
       make("label", { className: "field" }, t("themeName"), name), button);
   }
 
+  private pointed: ColorKey = "background";
+
   /** Shows the color that the user clicked in the preview. */
   private showColor(key: ColorKey): void {
-    const row = this.controls.querySelector<HTMLElement>(`[data-color="${key}"]`);
-    if (!row) return;
-    const details = row.closest("details");
-    if (details) details.open = true;
-    row.scrollIntoView({ block: "center" });
-    row.classList.add("flash");
-    setTimeout(() => row.classList.remove("flash"), FLASH_MS);
+    this.pointed = key;
+    const row = () => this.controls.querySelector<HTMLElement>(`[data-color="${this.pointed}"]`);
+    const details = row()?.closest("details");
+    // While it opens, the user can click another part.
+    if (!details) return;
+    openDetails(details, () => {
+      const target = row();
+      // The user can have left the editor by now.
+      if (target && details.isConnected) glideAndPointTo(this.controls, target);
+    });
   }
 }

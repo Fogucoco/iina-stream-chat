@@ -1,9 +1,17 @@
+import { glide, GLIDE_HEIGHTS } from "./glide";
+import { highlight } from "./highlight";
+
 export function make<K extends keyof HTMLElementTagNameMap>(
   tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]
 ): HTMLElementTagNameMap[K] {
   const element = Object.assign(document.createElement(tag), props);
   element.append(...children);
   return element;
+}
+
+/** Looks like a link. The page cannot open addresses itself, so there is no `href` that could replace the chat. */
+export function linkButton(text: string, open: () => void): HTMLButtonElement {
+  return make("button", { type: "button", className: "link", textContent: text, onclick: open });
 }
 
 const COOLDOWN_S = 2;
@@ -41,6 +49,37 @@ export function copyButton(field: HTMLTextAreaElement | HTMLInputElement, label:
     setTimeout(() => (button.textContent = label), COPIED_MS);
   };
   return button;
+}
+
+/** Scrolls to a part of the page and highlights it for a moment. */
+export function pointTo(element: HTMLElement): void {
+  element.scrollIntoView({ block: "center" });
+  highlight(element);
+}
+
+let gliding = new AbortController();
+
+/** For a change of the page, which can use the same scroller again. */
+export const stopGliding = (): void => gliding.abort();
+
+/** The same, but scrolls there smoothly, if it is not in sight yet. The user's own scrolling and the next call stop it. */
+export function glideAndPointTo(scroller: HTMLElement, element: HTMLElement): void {
+  gliding.abort();
+  const [area, place] = [scroller.getBoundingClientRect(), element.getBoundingClientRect()];
+  if (place.top >= area.top && place.bottom <= area.bottom) return highlight(element);
+
+  const from = scroller.scrollTop;
+  element.scrollIntoView({ block: "center" });
+  const way = scroller.scrollTop - from;
+  scroller.scrollTop = from;
+  gliding = new AbortController();
+  const { signal } = gliding;
+  for (const type of ["wheel", "pointerdown"]) scroller.addEventListener(type, () => gliding.abort(), { passive: true, signal });
+  signal.addEventListener("abort", glide(Math.abs(way) / (scroller.clientHeight * GLIDE_HEIGHTS),
+    (part) => (scroller.scrollTop = from + way * part), () => {
+      gliding.abort();
+      highlight(element);
+    }));
 }
 
 /** The top of a page inside the settings: a way back and a title. */

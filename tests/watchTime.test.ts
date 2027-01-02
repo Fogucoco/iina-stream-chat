@@ -63,7 +63,7 @@ describe("watch time", () => {
     time.setChannel("twitch/a");
     time.setRunning(true);
     vi.advanceTimersByTime(25_000);
-    time.reset("");
+    time.reset([]);
     expect([time.session, time.total]).toEqual([0, 0]);
     vi.advanceTimersByTime(5_000);
     expect([time.session, time.total]).toEqual([5, 5]);
@@ -76,9 +76,9 @@ describe("watch time", () => {
     vi.advanceTimersByTime(10_000);
     time.setChannel("twitch/a");
     vi.advanceTimersByTime(10_000);
-    time.reset("kick/b");
+    time.reset(["kick/b"]);
     expect([time.session, saved.totals]).toEqual([10, { "twitch/a": 10 }]);
-    time.reset("twitch/a");
+    time.reset(["twitch/a"]);
     expect([time.session, saved]).toEqual([0, { totals: {}, days: {} }]);
   });
 

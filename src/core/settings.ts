@@ -37,6 +37,9 @@ export type EventHighlight = (typeof EVENT_HIGHLIGHTS)[number];
 
 export const TIMESTAMP_FORMATS = ["", "h:mm", "hh:mm", "h:mm a", "hh:mm a", "h:mm:ss", "hh:mm:ss", "h:mm:ss a", "hh:mm:ss a"];
 
+/** Which emotes move in the emote menu: those in sight, the one under the pointer, or none. */
+export const MENU_EMOTES = ["all", "hover", "never"] as const;
+
 export const HIGHLIGHT_COLOR = "#7f3f49";
 
 export interface Settings {
@@ -54,7 +57,11 @@ export interface Settings {
   chatFontSize: number;
   timestampFormat: string;
   emotes: boolean;
+  /** The main switch for the three below. */
+  animations: boolean;
+  animateInterface: boolean;
   animateEmotes: boolean;
+  menuEmotes: (typeof MENU_EMOTES)[number];
   hideDeleted: boolean;
   hideModerationNotices: boolean;
   loadHistory: boolean;
@@ -68,6 +75,8 @@ export interface Settings {
   /** Not in Chatterino. */
   delaySeconds: number;
   autoOpen: boolean;
+  /** Shows advice about Streamlink to IINA at the top of the settings and while no chat is open. */
+  recommendStreamlink: boolean;
   hotkey: string;
   edgeHintSeen: boolean;
 }
@@ -82,7 +91,10 @@ export const DEFAULT_SETTINGS: Settings = {
   chatFontSize: 13,
   timestampFormat: "h:mm",
   emotes: true,
+  animations: true,
+  animateInterface: true,
   animateEmotes: true,
+  menuEmotes: "hover",
   hideDeleted: false,
   hideModerationNotices: false,
   loadHistory: true,
@@ -98,6 +110,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ignorePhrases: [],
   delaySeconds: 0,
   autoOpen: false,
+  recommendStreamlink: true,
   hotkey: "",
   edgeHintSeen: false,
 };
@@ -175,17 +188,19 @@ export function parseSettings(json: unknown): Settings {
     if (settings[key] === LIQUID_GLASS.id) settings.glass = true;
   }
   if (!["iina", "macos", "dark", "light"].includes(settings.theme)) settings.theme = DEFAULT_SETTINGS.theme;
+  if (!MENU_EMOTES.includes(settings.menuEmotes)) settings.menuEmotes = DEFAULT_SETTINGS.menuEmotes;
   if (!TIMESTAMP_FORMATS.includes(settings.timestampFormat)) settings.timestampFormat = DEFAULT_SETTINGS.timestampFormat;
   return repairThemes(settings);
 }
 
 /** What can be reset separately, named like the parts of the settings page. */
 export const RESET_GROUPS = {
-  appearance: ["theme", "darkTheme", "lightTheme", "glass", "glassTheme", "chatFontSize", "timestampFormat", "emotes", "animateEmotes"],
+  appearance: ["theme", "darkTheme", "lightTheme", "glass", "glassTheme", "chatFontSize", "timestampFormat", "emotes"],
+  animations: ["animations", "animateInterface", "animateEmotes", "menuEmotes"],
   messages: ["hideDeleted", "hideModerationNotices", "messageLimit", "loadHistory", "historyLimit", "delaySeconds"],
   highlights: ["eventHighlights", "highlightPhrases", "highlightUsers", "highlightBadges"],
   ignores: ["ignorePhrases"],
-  behavior: ["autoOpen", "hotkey"],
+  behavior: ["autoOpen", "recommendStreamlink", "hotkey"],
   myThemes: ["themes"],
 } as const satisfies Record<string, readonly (keyof Settings)[]>;
 export type ResetGroup = keyof typeof RESET_GROUPS;
@@ -233,4 +248,9 @@ export function readSettings(text: string): SettingsImport | null {
       return parseSettings(JSON.stringify(next));
     },
   };
+}
+
+/** What may move, after the main switch. */
+export function motionOf({ animations, animateInterface, animateEmotes, menuEmotes }: Settings) {
+  return { interface: animations && animateInterface, emotes: animations && animateEmotes, menu: animations ? menuEmotes : "never" } as const;
 }

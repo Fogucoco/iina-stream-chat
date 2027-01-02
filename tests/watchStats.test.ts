@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addAmount, countTop, mergeStats, parseStats, scaleTop, statsFor, type WatchStats } from "../src/core/watchStats";
+import { addAmount, countTop, mergeStats, parseStats, removeChannels, scaleTop, statsFor, type WatchStats } from "../src/core/watchStats";
 
 const now = new Date(2026, 2, 30, 12);
 const stats: WatchStats = {
@@ -29,6 +29,21 @@ describe("watch statistics", () => {
   it("shows long periods by week", () => {
     const { step, all } = statsFor(stats, 364, now);
     expect([step, all.curve.length, all.curve.at(-1), all.amount]).toEqual([7, 52, 350, 650]);
+  });
+
+  it("adds up selected channels, counting a shared day once", () => {
+    const three = addAmount(stats, "kick/c", 7, "2026-03-30");
+    const { all, selected } = statsFor(three, 7, now, new Set(["twitch/a", "kick/b"]));
+    expect(selected).toMatchObject({ amount: 350, dated: 350, activeDays: 2, curve: [0, 0, 0, 0, 250, 0, 100] });
+    expect(all.curve.at(-1)).toBe(107);
+    expect(statsFor(three, 0, now, new Set(["twitch/a", "kick/b"])).selected).toMatchObject({ amount: 1050, dated: 650, activeDays: 3 });
+    expect(statsFor(three, 7, now, new Set(["kick/gone"])).selected).toMatchObject({ amount: 0, activeDays: 0 });
+  });
+
+  it("removes several channels, or all for an empty list", () => {
+    const three = addAmount(stats, "kick/c", 7, "2026-03-30");
+    expect(removeChannels(three, ["twitch/a", "kick/b"])).toEqual({ totals: { "kick/c": 7 }, days: { "2026-03-30": { "kick/c": 7 } } });
+    expect(removeChannels(three, [])).toEqual({ totals: {}, days: {} });
   });
 
   it("merges imported times without counting them twice", () => {

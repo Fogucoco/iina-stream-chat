@@ -116,9 +116,9 @@ describe("main script", () => {
     pageListeners.sent!({ channel: "twitch/a" });
     const more = { totals: { "kick/b": 3, "twitch/a": 1 }, days: { ...sent.days, "2026-01-02": { "kick/b": 1, "twitch/a": 1 } } };
     expect(last()).toEqual(pack({ watched, sent: more }));
-    pageListeners.resetStats!({ metrics: ["sent"], channel: "kick/b" });
+    pageListeners.resetStats!({ metrics: ["sent"], channels: ["kick/b"] });
     expect(last()).toEqual(pack({ watched, sent: { totals: { "twitch/a": 1 }, days: { "2026-01-02": { "twitch/a": 1 } } } }));
-    pageListeners.resetStats!({ metrics: ["watched", "sent"], channel: "" });
+    pageListeners.resetStats!({ metrics: ["watched", "sent"], channels: [] });
     expect(last()).toEqual(pack({ watched: none, sent: none }));
   });
 

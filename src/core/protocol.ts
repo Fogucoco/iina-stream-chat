@@ -31,8 +31,8 @@ export interface ToMain {
   sent: { channel: string };
   /** Adds statistics from another Mac. */
   importStats: { json: string };
-  /** An empty string means all channels. */
-  resetStats: { metrics: readonly Metric[]; channel: string };
+  /** An empty list means all channels. */
+  resetStats: { metrics: readonly Metric[]; channels: readonly string[] };
   saveAccount: { platform: Platform; json: string };
   readAccount: { platform: Platform };
   /** Asks for `macosTheme`. */

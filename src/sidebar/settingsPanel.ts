@@ -1,14 +1,19 @@
+import { version } from "../../Info.json";
 import { compileRule } from "../core/highlights";
 import type { TextKey, Translate } from "../core/i18n";
 import {
-  clampSetting, EVENT_HIGHLIGHTS, exportSettings, HIGHLIGHT_COLOR, LIMITS, readSettings, RESET_GROUPS, resetSettings,
+  clampSetting, EVENT_HIGHLIGHTS, exportSettings, HIGHLIGHT_COLOR, LIMITS, MENU_EMOTES, readSettings, RESET_GROUPS, resetSettings,
   TIMESTAMP_FORMATS, type PhraseRule, type ResetGroup, type Settings,
 } from "../core/settings";
 import { glassThemes, themesFor, type Mode, type Theme } from "../core/themes";
 import type { AllStats } from "../core/watchStats";
 import { confirmButton, copyButton, make } from "./dom";
 import { edgeHelp } from "./edgeHelp";
+import { fold, isOpen, morph } from "./expand";
+import { icon } from "./icons";
 import { ThemePicker } from "./themePicker";
+
+const PROJECT_URL = "https://github.com/Fogucoco/iina-stream-chat";
 
 type Change = (settings: Settings) => void;
 
@@ -46,10 +51,13 @@ interface StatsOptions {
 
 export class SettingsPanel {
   private stats: AllStats | null = null;
+  /** Stays at the top; the page fills it. */
+  readonly notice = make("div", { className: "advice" });
 
   constructor(
     private readonly root: HTMLElement,
     private readonly t: Translate,
+    private readonly openUrl: (url: string) => void,
     private settings: Settings,
     private readonly onChange: Change,
     /** Shown first; they draw themselves. */
@@ -71,14 +79,15 @@ export class SettingsPanel {
     const section = (title: TextKey, ...rows: Node[]) => make("section", {}, make("h2", { textContent: t(title) }), ...rows);
 
     this.root.replaceChildren(
+      this.notice,
       ...this.accounts,
       section("appearance",
         ...this.themes(),
         this.number("fontSize", "chatFontSize"),
         this.select("timestamps", "timestampFormat", TIMESTAMP_FORMATS.map((format) => [format, format || t("off")])),
         this.checkbox("emotes", "emotes"),
-        this.checkbox("animateEmotes", "animateEmotes"),
       ),
+      section("animations", ...this.animations()),
       section("messages",
         this.checkbox("hideDeleted", "hideDeleted"),
         this.checkbox("hideModerationNotices", "hideModerationNotices"),
@@ -91,12 +100,15 @@ export class SettingsPanel {
         ...EVENT_HIGHLIGHTS.map((event) =>
           this.toggle(t(event === "announcement" ? "announcementHighlight" : event), this.settings.eventHighlights[event], (on) =>
             this.set("eventHighlights", { ...this.settings.eventHighlights, [event]: on }))),
-        this.list("words", "highlightPhrases", { pattern: "", regex: false, caseSensitive: false, color: HIGHLIGHT_COLOR },
-          (item, save) => [this.pattern(item, save), this.color(item, save), this.flags(item, save)]),
-        this.list("users", "highlightUsers", { name: "", color: HIGHLIGHT_COLOR },
-          (item, save) => [this.text(item.name, t("userName"), (name) => save({ name: name.trim().replace(/^@/, "") })), this.color(item, save)]),
-        this.list("badges", "highlightBadges", { badge: "moderator", color: HIGHLIGHT_COLOR },
-          (item, save) => [this.dropdown(BADGES.map(([label, id]) => [id, label]), item.badge, (badge) => save({ badge })), this.color(item, save)]),
+        make("h3", { textContent: t("ownHighlights") }),
+        make("div", { className: "ownHighlights" },
+          this.list("words", "highlightPhrases", { pattern: "", regex: false, caseSensitive: false, color: HIGHLIGHT_COLOR },
+            (item, save) => [this.pattern(item, save), this.color(item, save), this.flags(item, save)]),
+          this.list("users", "highlightUsers", { name: "", color: HIGHLIGHT_COLOR },
+            (item, save) => [this.text(item.name, t("userName"), (name) => save({ name: name.trim().replace(/^@/, "") })), this.color(item, save)]),
+          this.list("badges", "highlightBadges", { badge: "moderator", color: HIGHLIGHT_COLOR },
+            (item, save) => [this.dropdown(BADGES.map(([label, id]) => [id, label]), item.badge, (badge) => save({ badge })), this.color(item, save)]),
+        ),
       ),
       section("ignores",
         make("p", { className: "hint", textContent: t("ignoreHint") }),
@@ -109,10 +121,17 @@ export class SettingsPanel {
               this.text(item.replacement, "", (replacement) => save({ replacement })))]),
           ]),
       ),
-      section("behavior", this.checkbox("autoOpen", "autoOpen"), this.hotkey(), edgeHelp(t)),
+      section("behavior",
+        this.checkbox("autoOpen", "autoOpen"),
+        make("div", { className: "streamlinkOption" },
+          this.explained(t("recommendStreamlinkHint"), this.checkbox("recommendStreamlink", "recommendStreamlink"))),
+        this.hotkey(),
+        edgeHelp(t),
+      ),
       section("stats", this.wide("openStats", () => this.statsPage.open())),
       section("transfer", this.export(), this.import()),
       section("reset", this.reset()),
+      this.projectLinks(),
     );
   }
 
@@ -158,7 +177,7 @@ export class SettingsPanel {
       ? [theme("glassTheme", glasses, () => (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"))] : []));
     const update = () => {
       plain.disabled = this.settings.glass;
-      glassTheme.hidden = !this.settings.glass;
+      fold(glassTheme, this.settings.glass);
     };
     const glass = this.explained(t("glassHint"), this.toggle(t("glass"), this.settings.glass, (on) => {
       this.set("glass", on);
@@ -166,6 +185,18 @@ export class SettingsPanel {
     }));
     update();
     return [glass, glassTheme, plain, this.wide("editThemes", () => this.editTheme())];
+  }
+
+  private animations(): HTMLElement[] {
+    const { t } = this;
+    const parts = make("fieldset", { disabled: !this.settings.animations },
+      this.explained(t("animateInterfaceHint"), this.checkbox("animateInterface", "animateInterface")),
+      this.checkbox("animateEmotes", "animateEmotes"),
+      this.select("menuEmotes", "menuEmotes", MENU_EMOTES.map((mode) => [mode, t(`menuEmotes_${mode}`)])));
+    return [this.toggle(t("animationsOn"), this.settings.animations, (on) => {
+      this.set("animations", on);
+      parts.disabled = !on;
+    }), parts];
   }
 
   private wide(label: TextKey, act: () => void): HTMLElement {
@@ -192,7 +223,7 @@ export class SettingsPanel {
     return select;
   }
 
-  private select(label: TextKey, key: "theme" | "timestampFormat", options: [string, string][]): HTMLElement {
+  private select(label: TextKey, key: "theme" | "timestampFormat" | "menuEmotes", options: [string, string][]): HTMLElement {
     return make("label", { className: "field" }, this.t(label),
       this.dropdown(options, this.settings[key], (value) => this.set(key, value as never)));
   }
@@ -243,17 +274,17 @@ export class SettingsPanel {
         const remove = make("button", { type: "button", className: "remove", textContent: "×", title: this.t("remove") });
         remove.onclick = () => {
           store(items().toSpliced(index, 1));
-          draw();
+          morph(root, draw);
         };
         return make("div", { className: "item" }, ...fields(item, save, draw), remove, error);
       });
       const add = make("button", { type: "button", className: "add", textContent: this.t("add") });
       add.onclick = () => {
         store([...items(), { ...template }]);
-        draw();
+        morph(root, draw);
         root.querySelector<HTMLElement>(".item:last-of-type input[type=text]")?.focus();
       };
-      root.replaceChildren(...(title ? [make("h3", { textContent: this.t(title) })] : []), ...rows, add);
+      root.replaceChildren(...(title ? [make("div", { className: "field" }, make("h4", { textContent: this.t(title) }), add), ...rows] : [...rows, add]));
     };
     draw();
     return root;
@@ -322,8 +353,8 @@ export class SettingsPanel {
     field.oninput = () => {
       const found = readSettings(field.value);
       button.disabled = !found;
-      themes.hidden = found?.themes.length === 0;
-      stats.hidden = found?.stats === null;
+      fold(themes, found?.themes.length !== 0);
+      fold(stats, found?.stats !== null);
       status.className = "error";
       status.textContent = found || !field.value.trim() ? "" : t("importSettingsFailed");
     };
@@ -350,10 +381,20 @@ export class SettingsPanel {
     icon.setAttribute("aria-label", this.t("about"));
     icon.setAttribute("aria-expanded", "false");
     icon.onclick = () => {
-      hint.hidden = !hint.hidden;
-      icon.setAttribute("aria-expanded", String(!hint.hidden));
+      fold(hint, !isOpen(hint), { keepInSight: true });
+      icon.setAttribute("aria-expanded", String(isOpen(hint)));
     };
     return make("div", {}, make("div", { className: "field" }, row, icon), hint);
+  }
+
+  private projectLinks(): HTMLElement {
+    const { t } = this;
+    const link = (hint: string, path: string, ...content: (Node | string)[]) =>
+      make("button", { type: "button", title: hint, onclick: () => this.openUrl(PROJECT_URL + path) }, ...content);
+    return make("div", { className: "project" },
+      link(t("starHint"), "", icon("github"), t("star"), icon("star")),
+      link(t("bugHint"), "/issues/new/choose", icon("bug"), t("bug")),
+      link(t("releasesHint"), "/releases", icon("tag"), `v${version}`));
   }
 
   private reset(): HTMLElement {
@@ -366,7 +407,7 @@ export class SettingsPanel {
         this.onChange(settings);
         this.render(settings);
         const done = make("p", { className: "hint", textContent: t("resetDone") });
-        this.root.append(done);
+        this.root.querySelector(".reset")!.after(done);
         done.scrollIntoView({ block: "nearest" });
       });
       reset.disabled = chosen.size === 0;
