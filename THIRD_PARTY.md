@@ -37,3 +37,8 @@ License, with the same text as above.
   [gruvbox.nvim](https://github.com/ellisonleao/gruvbox.nvim): Copyright (c) 2021 NpX
 - [Solarized](https://github.com/altercation/solarized): Copyright (c) 2011 Ethan Schoonover
 - [GitHub Primer](https://github.com/primer/primitives): Copyright (c) 2018 GitHub Inc.
+
+## Icons
+
+The GitHub logo comes from [Octicons](https://github.com/primer/octicons), under the MIT License with the same text as
+above: Copyright (c) 2026 GitHub Inc.
