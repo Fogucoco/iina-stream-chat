@@ -41,7 +41,7 @@ The plugin contains no third-party libraries and has no server of its own. It co
 
    Choose **File > Open URL…** in IINA and paste the link to the channel, such as `https://www.twitch.tv/some_channel`.
 
-   Even a short loss of connection can then end the stream. Streamlink to IINA reconnects by itself.
+   Even a short loss of connection can then end the stream. [Streamlink to IINA](https://github.com/Fogucoco/streamlink-to-iina-gui) reconnects by itself.
 
    </details>
 
