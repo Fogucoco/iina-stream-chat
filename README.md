@@ -13,7 +13,7 @@ An [IINA](https://iina.io) plugin that shows live Twitch and Kick chat in the pl
 ## Requirements
 
 - **[IINA](https://iina.io) 1.5.0 or later.** The chat itself needs nothing else.
-- **[Streamlink](https://streamlink.github.io/install.html)**, recommended for playing the streams. Best with [Streamlink to IINA](https://github.com/Fogucoco/streamlink-to-iina-gui), a small app that opens the stream from your browser in IINA.
+- **[Streamlink](https://streamlink.github.io/install.html)**, recommended for playing the streams. Best with [Streamlink to IINA](https://github.com/Fogucoco/streamlink-to-iina-gui), a small app by the same author that opens the stream from your browser in IINA.
 
 The plugin contains no third-party libraries and has no server of its own. It connects directly to Twitch or Kick, to 7TV, BetterTTV and FrankerFaceZ for emotes, to Chatterino for badges, to pajbot.com and Giphy for emoji and GIF pictures, and to [recent-messages](https://recent-messages.robotty.de) for the Twitch message history.
 
@@ -41,7 +41,7 @@ The plugin contains no third-party libraries and has no server of its own. It co
 
    Choose **File > Open URL…** in IINA and paste the link to the channel, such as `https://www.twitch.tv/some_channel`.
 
-   Twitch ads then play in the video, and even a short loss of connection can end the stream. Streamlink skips the ads and survives short losses.
+   Even a short loss of connection can then end the stream. Streamlink survives short losses.
 
    </details>
 
