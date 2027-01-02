@@ -1,10 +1,11 @@
 import type { ChannelRef, Platform } from "./channel";
+import type { UpdateState } from "./updates";
 import type { AllStats, Metric } from "./watchStats";
 
 /** Messages from IINA's main script to the page. They travel through `pack`. */
 export interface ToPage {
-  /** `accounts` is what the Keychain holds for each platform, or "{}". */
-  init: { language: string; settings: string; accounts: Record<Platform, string> };
+  /** `accounts` is what the Keychain holds for each platform, or "{}"; `updates` is an `UpdateState` as JSON. */
+  init: { language: string; settings: string; updates: string; accounts: Record<Platform, string> };
   /** The answer to `readAccount`. */
   account: { platform: Platform; json: string };
   accountNotSaved: { platform: Platform };
@@ -26,6 +27,7 @@ export interface ToMain {
   /** The channel whose chat is open, or an empty string. */
   channel: { id: string };
   settings: { json: string };
+  updates: UpdateState;
   askStats: Record<string, never>;
   /** The platform has accepted a message of the user. */
   sent: { channel: string };

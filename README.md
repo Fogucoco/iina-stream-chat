@@ -15,7 +15,7 @@ An [IINA](https://iina.io) plugin that shows live Twitch and Kick chat in the pl
 - **[IINA](https://iina.io) 1.5.0 or later.** The chat itself needs nothing else.
 - **[Streamlink to IINA](https://github.com/Fogucoco/streamlink-to-iina-gui)**, recommended for playing the streams: a small app by the same author that opens the stream from your browser in IINA. It uses [`streamlink`](https://streamlink.github.io), a separate command-line program.
 
-The plugin contains no third-party libraries and has no server of its own. It connects directly to Twitch or Kick, to 7TV, BetterTTV and FrankerFaceZ for emotes, to Chatterino for badges, to pajbot.com and Giphy for emoji and GIF pictures, and to [recent-messages](https://recent-messages.robotty.de) for the Twitch message history.
+The plugin contains no third-party libraries and has no server of its own. It connects directly to Twitch or Kick, to 7TV, BetterTTV and FrankerFaceZ for emotes, to Chatterino for badges, to pajbot.com and Giphy for emoji and GIF pictures, and to [recent-messages](https://recent-messages.robotty.de) for the Twitch message history. Once a day it asks GitHub whether a new version is out; you can turn this off in its settings.
 
 ## Quick start
 

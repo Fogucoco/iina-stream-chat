@@ -5,6 +5,7 @@ import { languageOf, translator, type Language, type TextKey, type Translate } f
 import { channelId, channelUrl, type KickRequest, type ToMain, type ToPage } from "../core/protocol";
 import { motionOf, parseSettings, type Settings } from "../core/settings";
 import { colorsFor, DEFAULT_THEME, findTheme, type Theme, type ThemeColors } from "../core/themes";
+import { parseUpdateState } from "../core/updates";
 import { METRICS } from "../core/watchStats";
 import { TwitchAccount, type AccountOptions } from "./account";
 import { KickPanel, TwitchPanel } from "./accountPanel";
@@ -20,10 +21,11 @@ import { KickSession, type AskKick } from "./kickSession";
 import { setMotion } from "./motion";
 import { turnPage } from "./page";
 import { buildRow } from "./rows";
-import { SettingsPanel } from "./settingsPanel";
+import { PROJECT_URL, SettingsPanel } from "./settingsPanel";
 import { StatsPanel } from "./statsPanel";
 import { ThemePanel } from "./themePanel";
 import { applyTheme } from "./themePreview";
+import { UpdateNotice } from "./updateNotice";
 import { TwitchSession } from "./twitchSession";
 import { ChatView } from "./view";
 
@@ -89,9 +91,10 @@ class App {
   private readonly composer: Composer;
   private readonly emoteMenu: EmoteMenu;
   private readonly info: InfoLine;
+  private readonly updates: UpdateNotice;
   private liveTimer = 0;
 
-  constructor(private readonly t: Translate, private settings: Settings, accounts: Record<Platform, string>, language: Language) {
+  constructor(private readonly t: Translate, private settings: Settings, accounts: Record<Platform, string>, updates: string, language: Language) {
     const openUrl = (url: string) => post("openUrl", { url });
     const accountOptions = (platform: Platform, name: string): AccountOptions => ({
       save: (json) => post("saveAccount", { platform, json }),
@@ -129,6 +132,21 @@ class App {
       (message) => buildRow(message, { settings: this.settings, colors: this.colors, t, ...this.rowContext() }),
       (following) => fade(byId("jump"), !following),
     );
+    for (const element of document.querySelectorAll<HTMLElement>("[data-text]")) {
+      element.textContent = t(element.dataset.text as TextKey);
+    }
+    for (const element of document.querySelectorAll<HTMLElement>("[data-title]")) {
+      element.title = t(element.dataset.title as TextKey);
+      element.setAttribute("aria-label", element.title);
+    }
+    // Takes the title of the button, so it must have one already.
+    this.updates = new UpdateNotice(t, byId("gear"), parseUpdateState(updates), {
+      enabled: () => this.settings.tellUpdates,
+      save: (state) => post("updates", state),
+      openReleases: () => openUrl(`${PROJECT_URL}/releases`),
+      showOption: () => glideAndPointTo(byId("settings"), document.querySelector<HTMLElement>(".updateOption")!),
+      show: (notice, show) => this.showAdvice(notice, show),
+    });
     this.panel = new SettingsPanel(byId("settings"), t, openUrl, settings, (next) => this.changeSettings(next), Object.values(this.accountPanels).map(({ element }) => element),
       () => turnPage(true, () => this.themePanel.open()), {
         open: () => {
@@ -137,7 +155,7 @@ class App {
         },
         import: (stats) => post("importStats", { json: JSON.stringify(stats) }),
         reset: () => post("resetStats", { metrics: METRICS, channels: [] }),
-      });
+      }, this.updates.element);
     this.statsPanel = new StatsPanel(byId("settings"), t, language, {
       close: () => turnPage(false, () => this.showSettings(true)),
       reset: (metric, channels) => post("resetStats", { metrics: [metric], channels }),
@@ -149,13 +167,6 @@ class App {
       close: () => turnPage(false, () => this.showSettings(true)),
     });
 
-    for (const element of document.querySelectorAll<HTMLElement>("[data-text]")) {
-      element.textContent = t(element.dataset.text as TextKey);
-    }
-    for (const element of document.querySelectorAll<HTMLElement>("[data-title]")) {
-      element.title = t(element.dataset.title as TextKey);
-      element.setAttribute("aria-label", element.title);
-    }
     byId("hintText").append(edgeHelp(t));
     byId("streamlinkHint").append(...this.streamlinkAdvice("streamlinkHint", "streamlinkHintOff"));
     this.panel.notice.append(...this.streamlinkAdvice("streamlinkSettings", "streamlinkSettingsOff"));
@@ -186,12 +197,16 @@ class App {
 
   private showStreamlinkAdvice(show: boolean): void {
     byId("streamlinkHint").hidden = !show;
-    const { notice } = this.panel;
-    if (notice.hidden === !show) return;
-    // The option is further down the same page and must stay under the pointer.
+    this.showAdvice(this.panel.notice, show);
+  }
+
+  /** Shows or hides something at the top of the settings. */
+  private showAdvice(advice: HTMLElement, show: boolean): void {
     const settings = byId("settings");
     const { scrollTop, scrollHeight } = settings;
-    notice.hidden = !show;
+    if (scrollTop === 0) return fold(advice, show);
+    // What the user has scrolled to, such as the option for the advice, must stay under the pointer.
+    setShown(advice, show);
     settings.scrollTop = scrollTop + settings.scrollHeight - scrollHeight;
   }
 
@@ -293,6 +308,10 @@ class App {
     return colorsFor(this.theme, this.mode);
   }
 
+  checkForUpdate(): void {
+    if (!document.hidden) void this.updates.check();
+  }
+
   macosTheme(dark: boolean): void {
     if (dark === this.macosDark) return;
     this.macosDark = dark;
@@ -376,6 +395,7 @@ class App {
   private changeSettings(settings: Settings): void {
     const menuChanged = motionOf(settings).menu !== motionOf(this.settings).menu;
     this.settings = settings;
+    this.checkForUpdate();
     post("settings", { json: JSON.stringify(settings) });
     this.session?.applySettings(settings);
     if (menuChanged) this.emoteMenu.refresh();
@@ -437,6 +457,7 @@ class App {
     setShown(byId("empty"), showForm);
     if (showForm) this.fillForm();
     this.showStreamlinkAdvice(this.settings.recommendStreamlink);
+    this.updates.update();
     if (this.settings.edgeHintSeen) setShown(byId("hint"), false);
     this.composer.show(this.canWrite);
     if (!this.canWrite) this.emoteMenu.close();
@@ -445,10 +466,11 @@ class App {
 }
 
 let app: App | null = null;
-listen("init", ({ language, settings, accounts }) => {
+listen("init", ({ language, settings, updates, accounts }) => {
   if (app) return;
   document.documentElement.lang = languageOf(language);
-  app = new App(translator(languageOf(language)), parseSettings(settings), accounts, languageOf(language));
+  app = new App(translator(languageOf(language)), parseSettings(settings), accounts, updates, languageOf(language));
+  app.checkForUpdate();
 });
 listen("playback", (state) => app?.playback(state));
 listen("kickAnswer", ({ id, json }) => kickRequests.get(id)?.(json));
@@ -462,6 +484,7 @@ const reportVisible = () => {
   post("visible", { visible: !document.hidden });
   app?.askMacosTheme();
   void app?.updateLive();
+  app?.checkForUpdate();
 };
 document.addEventListener("visibilitychange", reportVisible);
 reportVisible();

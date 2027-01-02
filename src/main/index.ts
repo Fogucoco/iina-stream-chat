@@ -146,7 +146,7 @@ function setUpSidebar(): void {
   sidebar.loadFile("sidebar.html");
   listen("ready", () => {
     pageReady = true;
-    post("init", { language, settings: savedSettings(), accounts: { twitch: savedAccount("twitch"), kick: savedAccount("kick") } });
+    post("init", { language, settings: savedSettings(), updates: String(preferences.get("updates") ?? "{}"), accounts: { twitch: savedAccount("twitch"), kick: savedAccount("kick") } });
     sendPlayback();
   });
   listen("visible", (data) => {
@@ -189,6 +189,10 @@ function setUpSidebar(): void {
     if (metrics.includes("watched")) watchTime.reset(channels);
     if (metrics.includes("sent")) writeSent(removeChannels(readSent(), channels));
     sendStats();
+  });
+  listen("updates", (state) => {
+    preferences.set("updates", JSON.stringify(state));
+    preferences.sync();
   });
   listen("settings", ({ json }) => {
     preferences.set("settings", json);
