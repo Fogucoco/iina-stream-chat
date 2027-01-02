@@ -77,6 +77,8 @@ export interface Settings {
   autoOpen: boolean;
   /** Shows advice about Streamlink to IINA at the top of the settings and while no chat is open. */
   recommendStreamlink: boolean;
+  /** Looks for new versions of the plugin once a day. */
+  tellUpdates: boolean;
   hotkey: string;
   edgeHintSeen: boolean;
 }
@@ -111,6 +113,7 @@ export const DEFAULT_SETTINGS: Settings = {
   delaySeconds: 0,
   autoOpen: false,
   recommendStreamlink: true,
+  tellUpdates: true,
   hotkey: "",
   edgeHintSeen: false,
 };
@@ -200,7 +203,7 @@ export const RESET_GROUPS = {
   messages: ["hideDeleted", "hideModerationNotices", "messageLimit", "loadHistory", "historyLimit", "delaySeconds"],
   highlights: ["eventHighlights", "highlightPhrases", "highlightUsers", "highlightBadges"],
   ignores: ["ignorePhrases"],
-  behavior: ["autoOpen", "recommendStreamlink", "hotkey"],
+  behavior: ["autoOpen", "recommendStreamlink", "tellUpdates", "hotkey"],
   myThemes: ["themes"],
 } as const satisfies Record<string, readonly (keyof Settings)[]>;
 export type ResetGroup = keyof typeof RESET_GROUPS;

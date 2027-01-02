@@ -3,6 +3,7 @@ import { channelFromPlayback, type Platform } from "../core/channel";
 import { languageOf, translator } from "../core/i18n";
 import { channelId, type KickRequest, type ToMain, type ToPage } from "../core/protocol";
 import { parseSettings } from "../core/settings";
+import { parseUpdateState } from "../core/updates";
 import { addAmount, dayKey, mergeStats, parseStats, removeChannels, type WatchStats } from "../core/watchStats";
 import { WatchTime } from "./watchTime";
 
@@ -146,7 +147,7 @@ function setUpSidebar(): void {
   sidebar.loadFile("sidebar.html");
   listen("ready", () => {
     pageReady = true;
-    post("init", { language, settings: savedSettings(), accounts: { twitch: savedAccount("twitch"), kick: savedAccount("kick") } });
+    post("init", { language, settings: savedSettings(), updates: String(preferences.get("updates") ?? "{}"), accounts: { twitch: savedAccount("twitch"), kick: savedAccount("kick") } });
     sendPlayback();
   });
   listen("visible", (data) => {
@@ -189,6 +190,10 @@ function setUpSidebar(): void {
     if (metrics.includes("watched")) watchTime.reset(channels);
     if (metrics.includes("sent")) writeSent(removeChannels(readSent(), channels));
     sendStats();
+  });
+  listen("updates", (change) => {
+    preferences.set("updates", JSON.stringify({ ...parseUpdateState(preferences.get("updates")), ...change }));
+    preferences.sync();
   });
   listen("settings", ({ json }) => {
     preferences.set("settings", json);

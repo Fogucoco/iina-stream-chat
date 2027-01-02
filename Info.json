@@ -28,6 +28,7 @@
   },
   "preferenceDefaults": {
     "settings": "{}",
+    "updates": "{}",
     "watchTimes": "{}",
     "watchDays": "{}",
     "sentMessages": "{}"

@@ -13,7 +13,7 @@ import { fold, isOpen, morph } from "./expand";
 import { icon } from "./icons";
 import { ThemePicker } from "./themePicker";
 
-const PROJECT_URL = "https://github.com/Fogucoco/iina-stream-chat";
+export const PROJECT_URL = "https://github.com/Fogucoco/iina-stream-chat";
 
 type Change = (settings: Settings) => void;
 
@@ -64,6 +64,7 @@ export class SettingsPanel {
     private readonly accounts: HTMLElement[],
     private readonly editTheme: () => void,
     private readonly statsPage: StatsOptions,
+    private readonly updateNotice: HTMLElement,
   ) {}
 
   /** Statistics for the export. */
@@ -79,6 +80,7 @@ export class SettingsPanel {
     const section = (title: TextKey, ...rows: Node[]) => make("section", {}, make("h2", { textContent: t(title) }), ...rows);
 
     this.root.replaceChildren(
+      this.updateNotice,
       this.notice,
       ...this.accounts,
       section("appearance",
@@ -125,6 +127,7 @@ export class SettingsPanel {
         this.checkbox("autoOpen", "autoOpen"),
         make("div", { className: "streamlinkOption" },
           this.explained(t("recommendStreamlinkHint"), this.checkbox("recommendStreamlink", "recommendStreamlink"))),
+        this.explained(t("tellUpdatesHint"), this.checkbox("tellUpdates", "tellUpdates")),
         this.hotkey(),
         edgeHelp(t),
       ),
