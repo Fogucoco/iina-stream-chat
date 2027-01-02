@@ -6,7 +6,7 @@ import {
   type ColorKey, type Gradient, type Mode, type Theme, type ThemeColors, type ThemeLayout,
 } from "../core/themes";
 import { confirmButton, copyButton, glideAndPointTo, make, pageBar } from "./dom";
-import { fold } from "./expand";
+import { fold, openDetails } from "./expand";
 import { FontPicker } from "./fontPicker";
 import { turnPage } from "./page";
 import { ThemePicker } from "./themePicker";
@@ -309,9 +309,12 @@ export class ThemePanel {
         auto.classList.toggle("active", extra && !colors()[key]);
         drawStops();
       });
+      // The full names of two colors do not fit beside their controls.
+      const short = key === "muted" || key === "control";
+      const label = make("span", { textContent: t(short ? `colorShort_${key}` : `color_${key}`), title: short ? t(`color_${key}`) : "" });
       // Not a label: a click on its text would press the first control, "Auto".
       const element = make("div", { className: "colorRow" },
-        make("div", { className: "field" }, t(`color_${key}`),
+        make("div", { className: "field" }, label,
           make("span", { className: "color" }, ...(extra ? [auto] : []), plain.hex, plain.picker, make("span", { className: "kinds" }, solid, mixed))),
         stops);
       element.dataset.color = key;
@@ -473,12 +476,14 @@ export class ThemePanel {
       make("label", { className: "field" }, t("themeName"), name), button);
   }
 
+  private pointed: ColorKey = "background";
+
   /** Shows the color that the user clicked in the preview. */
   private showColor(key: ColorKey): void {
-    const row = this.controls.querySelector<HTMLElement>(`[data-color="${key}"]`);
-    if (!row) return;
-    const details = row.closest("details");
-    if (details) details.open = true;
-    glideAndPointTo(this.controls, row);
+    this.pointed = key;
+    const row = () => this.controls.querySelector<HTMLElement>(`[data-color="${this.pointed}"]`);
+    const details = row()?.closest("details");
+    // While it opens, the user can click another part.
+    if (details) openDetails(details, () => glideAndPointTo(this.controls, row()!));
   }
 }

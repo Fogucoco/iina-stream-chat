@@ -91,7 +91,7 @@ export function fade(element: HTMLElement, show: boolean, done: () => void = () 
   animate(element, show, [{ opacity: from }, { opacity: show ? 1 : 0 }], FADE_MS, finish);
 }
 
-function foldDetails(details: HTMLDetailsElement, summary: HTMLElement): void {
+function foldDetails(details: HTMLDetailsElement, summary: HTMLElement, done: () => void = () => {}): void {
   const now = running.get(details);
   const show = !(now?.showing ?? details.open);
   const from = details.offsetHeight;
@@ -102,11 +102,20 @@ function foldDetails(details: HTMLDetailsElement, summary: HTMLElement): void {
   const finish = () => {
     details.open = show;
     details.classList.remove("closing");
+    done();
   };
   if (!moves()) return finish();
   details.style.overflow = "clip";
   const heights = [from, show ? full : summary.offsetHeight].map((height) => ({ height: `${height}px` }));
   animate(details, show, heights, FOLD_MS, finish);
+}
+
+/** Opens a part of the page, and then calls `done`; at once if it is open. If it is already opening, the first `done` counts. */
+export function openDetails(details: HTMLDetailsElement, done: () => void): void {
+  const showing = running.get(details)?.showing;
+  if (showing) return;
+  if (details.open && showing === undefined) return done();
+  foldDetails(details, details.querySelector("summary")!, done);
 }
 
 /** Lets every <details> in the page open and close smoothly. */
