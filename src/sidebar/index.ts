@@ -12,7 +12,7 @@ import { Composer } from "./composer";
 import { glideAndPointTo, linkButton, make, pointTo } from "./dom";
 import { edgeHelp } from "./edgeHelp";
 import { EmoteMenu } from "./emoteMenu";
-import { fade, fold, foldAllDetails, isOpen } from "./expand";
+import { fade, fold, foldAllDetails, setShown } from "./expand";
 import { InfoLine } from "./infoLine";
 import { keepKeyboardInFields } from "./keyboard";
 import { KickAccount } from "./kickAccount";
@@ -434,10 +434,10 @@ class App {
     byId("change").hidden = !this.session;
     byId("main").hidden = inSettings;
     // It can be on its way, and keeps its text until it has closed.
-    if (isOpen(byId("empty")) !== showForm) byId("empty").hidden = !showForm;
+    setShown(byId("empty"), showForm);
     if (showForm) this.fillForm();
     this.showStreamlinkAdvice(this.settings.recommendStreamlink);
-    if (isOpen(byId("hint")) === this.settings.edgeHintSeen) byId("hint").hidden = this.settings.edgeHintSeen;
+    if (this.settings.edgeHintSeen) setShown(byId("hint"), false);
     this.composer.show(this.canWrite);
     if (!this.canWrite) this.emoteMenu.close();
     this.view.invalidate();

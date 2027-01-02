@@ -308,10 +308,13 @@ export class ChatView {
       if (i < 0 || added > SLIDE_LIMIT_PX) return;
       added += this.height(this.items[i]!);
     }
+    // A chat that does not fill the page yet has not moved.
+    const moved = Math.min(added, this.scroller.scrollHeight - this.scroller.clientHeight);
+    if (moved <= 0) return;
     // From where the list is now: it can still be on its way.
     const lag = this.sliding?.playState === "running" ? new DOMMatrix(getComputedStyle(this.list).transform).f : 0;
     this.sliding?.cancel();
-    const from = `translateY(${Math.min(SLIDE_LIMIT_PX, lag + added)}px)`;
+    const from = `translateY(${Math.min(SLIDE_LIMIT_PX, lag + moved)}px)`;
     // WebKit moves it without drawing the messages again, which a transform set in every frame would not allow.
     this.sliding = this.list.animate({ transform: [from, "none"] }, { duration: SLIDE_MS, easing: "ease-out" });
   }

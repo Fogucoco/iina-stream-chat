@@ -22,14 +22,24 @@ function animate(element: HTMLElement, showing: boolean, keyframes: Keyframe[], 
     animation.cancel();
     cancelAnimationFrame(frame);
     element.style.overflow = "";
+    element.inert = false;
     running.delete(element);
   };
   running.set(element, { showing, stop });
+  // What is closing takes no more clicks.
+  element.inert = !showing;
   animation.onfinish = () => {
     stop();
     done();
     onFrame?.();
   };
+}
+
+/** Shows or hides an element at once, also if it is on its way. */
+export function setShown(element: HTMLElement, show: boolean): void {
+  if (show === isOpen(element)) return;
+  running.get(element)?.stop();
+  element.hidden = !show;
 }
 
 const BOX = ["height", "paddingTop", "paddingBottom", "marginTop", "marginBottom", "borderTopWidth", "borderBottomWidth"] as const;
