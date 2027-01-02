@@ -1,5 +1,9 @@
 # Stream Chat for IINA: Twitch and Kick chat on macOS
 
+[![IINA: Community Plugin](https://img.shields.io/badge/IINA-Community%20Plugin-blue)](https://github.com/iina/iina/blob/develop/plugins.json)
+[![Latest release](https://img.shields.io/github/v/release/Fogucoco/iina-stream-chat?label=release)](https://github.com/Fogucoco/iina-stream-chat/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/Fogucoco/iina-stream-chat)](LICENSE)
+
 An [IINA](https://iina.io) plugin that shows live Twitch and Kick chat in the player's sidebar: beside the video, never over it, also in full screen. With 7TV, BTTV and FFZ emotes.
 
 ![Twitch chat with emotes and badges in the sidebar beside the video](docs/chat.png)
