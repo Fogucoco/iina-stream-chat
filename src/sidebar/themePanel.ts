@@ -6,7 +6,9 @@ import {
   type ColorKey, type Gradient, type Mode, type Theme, type ThemeColors, type ThemeLayout,
 } from "../core/themes";
 import { confirmButton, copyButton, glideAndPointTo, make, pageBar } from "./dom";
+import { fold } from "./expand";
 import { FontPicker } from "./fontPicker";
+import { turnPage } from "./page";
 import { ThemePicker } from "./themePicker";
 import { ThemePreview } from "./themePreview";
 
@@ -90,10 +92,14 @@ export class ThemePanel {
   }
 
   private openEditor(theme: Theme): void {
+    turnPage(true, () => this.drawEditor(theme));
+  }
+
+  private drawEditor(theme: Theme): void {
     this.theme = theme;
     this.oldGradients.clear();
     this.mode = theme.modes.includes(this.options.mode()) ? this.options.mode() : theme.modes[0]!;
-    this.show(this.t("themes"), () => this.open(), theme.name, this.preview.element, this.controls);
+    this.show(this.t("themes"), () => turnPage(false, () => this.open()), theme.name, this.preview.element, this.controls);
     this.drawPreview();
     this.drawControls();
     this.preview.scrollTop = 0;
@@ -150,7 +156,7 @@ export class ThemePanel {
     const settings = this.options.settings();
     const next = { ...settings, themes: settings.themes.filter(({ id }) => id !== this.theme.id) };
     this.options.change(repairThemes(next));
-    this.open();
+    turnPage(false, () => this.open());
   }
 
   private button(label: TextKey, act: () => void): HTMLButtonElement {
@@ -283,13 +289,13 @@ export class ThemePanel {
       /** Only a different number of colors needs new controls; the others stay, so that an open color picker does too. */
       const drawStops = () => {
         const count = gradient()?.stops.length ?? 0;
-        stops.hidden = !count;
         if (count !== shown) {
           shown = count;
           stopUpdates = [];
-          stops.replaceChildren(...(count ? this.gradientControls(count, () => gradient()!, set, stopUpdates) : []));
+          if (count) stops.replaceChildren(...this.gradientControls(count, () => gradient()!, set, stopUpdates));
         }
         for (const one of stopUpdates) one();
+        fold(stops, count > 0, { done: () => stops.replaceChildren() });
       };
 
       updates.push(() => {

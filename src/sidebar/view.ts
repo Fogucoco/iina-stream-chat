@@ -1,11 +1,15 @@
 import type { Message } from "../core/messages";
 import { glide, GLIDE_HEIGHTS } from "./glide";
 import { highlight } from "./highlight";
+import { moves } from "./motion";
 
 const OVERSCAN_PX = 600;
 const BOTTOM_SLACK_PX = 4;
 const ESTIMATED_HEIGHT = 26;
 const IDLE_MS = 150;
+const SLIDE_MS = 250;
+/** Less than what is drawn above, so that no gap appears there. */
+const SLIDE_LIMIT_PX = 400;
 /** Where a message that the user jumps to appears, as a part of the height. */
 const JUMP_POSITION = 1 / 3;
 
@@ -44,6 +48,9 @@ export class ChatView {
   private gliding: (() => void) | null = null;
   private idleTimer = 0;
   private lastScrollTop = 0;
+  /** The newest message that was drawn. */
+  private newest: number | null = null;
+  private sliding: Animation | null = null;
   private width = 0;
 
   constructor(
@@ -53,7 +60,10 @@ export class ChatView {
     private readonly onFollow: (following: boolean) => void,
   ) {
     this.list.className = "rows";
-    scroller.append(this.top, this.list, this.bottom);
+    const content = document.createElement("div");
+    content.className = "content";
+    content.append(this.top, this.list, this.bottom);
+    scroller.append(content);
     scroller.addEventListener("scroll", () => this.scrolled(), { passive: true });
     // The user's own scrolling goes first.
     for (const type of ["wheel", "pointerdown"]) scroller.addEventListener(type, () => this.stopGlide(), { passive: true });
@@ -283,6 +293,26 @@ export class ChatView {
     const target = this.following ? scroller.scrollHeight - viewport : range.scrollTop;
     if (Math.abs(scroller.scrollTop - target) >= 1) scroller.scrollTop = target;
     this.lastScrollTop = scroller.scrollTop;
+    this.slideIn();
+  }
+
+  /** Lets new messages push the others up smoothly while following. */
+  private slideIn(): void {
+    const before = this.newest;
+    this.newest = this.items.at(-1)?.key ?? null;
+    if (!this.following || before === null || before === this.newest || !moves()) return;
+    let added = 0;
+    for (let i = this.items.length - 1; this.items[i]?.key !== before; i--) {
+      // Too many at once, or the old ones are gone: another channel, or the page was hidden.
+      if (i < 0 || added > SLIDE_LIMIT_PX) return;
+      added += this.height(this.items[i]!);
+    }
+    // From where the list is now: it can still be on its way.
+    const lag = this.sliding?.playState === "running" ? new DOMMatrix(getComputedStyle(this.list).transform).f : 0;
+    this.sliding?.cancel();
+    const from = `translateY(${Math.min(SLIDE_LIMIT_PX, lag + added)}px)`;
+    // WebKit moves it without drawing the messages again, which a transform set in every frame would not allow.
+    this.sliding = this.list.animate({ transform: [from, "none"] }, { duration: SLIDE_MS, easing: "ease-out" });
   }
 
   /** Finds which items to draw, and places item 0 so that the anchor does not move. */

@@ -1,9 +1,13 @@
 import { EMOTE_TABS, type EmoteGroup, type EmoteTab } from "../core/emoteGroups";
 import type { Emote, ImageSet } from "../core/emotes";
 import type { Translate } from "../core/i18n";
+import type { Settings } from "../core/settings";
+import { fade, isOpen } from "./expand";
 
 interface EmoteMenuOptions {
   groups(tab: EmoteTab, search: string): EmoteGroup[];
+  /** Which emotes move. */
+  motion(): Settings["menuEmotes"];
   choose(name: string): void;
   onOpen(): void;
 }
@@ -46,8 +50,15 @@ export class EmoteMenu {
   /** Null until the user picks one; then the first tab that has emotes is shown. */
   private tab: EmoteTab | null = null;
   private readonly emotes = new WeakMap<Element, Emote>();
-  /** The emote under the pointer, the only one that moves. */
-  private moving: { button: Element; img: HTMLImageElement } | null = null;
+  /** The buttons whose emotes move, with the moving images. */
+  private readonly moving = new Map<Element, HTMLImageElement>();
+  /** Lets emotes move only while they are in sight. */
+  private readonly sight = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      if (isIntersecting) this.start(target);
+      else this.stop(target);
+    }
+  }, { root: this.list });
 
   constructor(private readonly t: Translate, private readonly options: EmoteMenuOptions) {
     this.search.placeholder = t("searchEmotes");
@@ -65,8 +76,8 @@ export class EmoteMenu {
       if (emote) options.choose(emote);
     };
     // Watched for the whole list: a fast pointer does not leave every single button in a way that WebKit reports.
-    this.list.onpointerover = (event) => this.animate((event.target as Element).closest("[data-emote]"));
-    this.list.onpointerleave = () => this.animate(null);
+    this.list.onpointerover = (event) => this.hover((event.target as Element).closest("[data-emote]"));
+    this.list.onpointerleave = () => this.hover(null);
     byId("emoteTabs").onclick = (event) => {
       const tab = (event.target as Element).closest<HTMLElement>("[data-tab]")?.dataset.tab;
       if (!tab) return;
@@ -77,31 +88,41 @@ export class EmoteMenu {
   }
 
   private get shown(): boolean {
-    return !this.root.hidden;
+    return isOpen(this.root);
   }
 
-  /** Lets the emote in this button move, and stops the one before. */
-  private animate(button: Element | null): void {
-    if (button === (this.moving?.button ?? null)) return;
-    if (this.moving) {
-      this.moving.img.remove();
-      this.moving.button.classList.remove("moving");
-      this.moving = null;
-    }
-    const emote = button && this.emotes.get(button);
-    if (!button || !emote?.animated) return;
+  private hover(button: Element | null): void {
+    if (this.options.motion() !== "hover") return;
+    for (const other of this.moving.keys()) if (other !== button) this.stop(other);
+    if (button) this.start(button);
+  }
+
+  private start(button: Element): void {
+    const emote = this.emotes.get(button);
+    if (!emote?.animated || this.moving.has(button)) return;
     const img = emoteImage(emote.name);
-    const moving = (this.moving = { button, img });
+    this.moving.set(button, img);
     img.onload = () => {
-      if (this.moving !== moving) return;
+      if (this.moving.get(button) !== img) return;
       button.append(img);
       button.classList.add("moving");
     };
     img.srcset = srcsetOf(emote.srcset);
   }
 
+  private stop(button: Element): void {
+    this.moving.get(button)?.remove();
+    this.moving.delete(button);
+    button.classList.remove("moving");
+  }
+
+  private stopAll(): void {
+    this.sight.disconnect();
+    for (const button of this.moving.keys()) this.stop(button);
+  }
+
   private open(): void {
-    this.root.hidden = false;
+    fade(this.root, true);
     this.toggle.classList.add("active");
     this.search.value = "";
     this.draw();
@@ -110,10 +131,11 @@ export class EmoteMenu {
   }
 
   close(): void {
-    this.root.hidden = true;
     this.toggle.classList.remove("active");
-    this.animate(null);
-    this.list.replaceChildren();
+    fade(this.root, false, () => {
+      this.stopAll();
+      this.list.replaceChildren();
+    });
   }
 
   /** More emotes have loaded. */
@@ -134,7 +156,8 @@ export class EmoteMenu {
       return button;
     }));
 
-    this.animate(null);
+    this.stopAll();
+    const motion = options.motion();
     const groups = options.groups(tab, search);
     this.list.replaceChildren(...groups.map(({ title, emotes }) => {
       const section = document.createElement("section");
@@ -147,6 +170,7 @@ export class EmoteMenu {
         button.dataset.emote = emote.name;
         this.emotes.set(button, emote);
         showEmote(button, emote);
+        if (motion === "all" && emote.animated) this.sight.observe(button);
         return button;
       }));
       return section;

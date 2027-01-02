@@ -2,6 +2,8 @@ import type { Translate } from "../core/i18n";
 import type { Settings } from "../core/settings";
 import { colorImage, colorsFor, MAIN_COLORS, type Mode, type Theme } from "../core/themes";
 import { make } from "./dom";
+import { fold, isOpen } from "./expand";
+import { Marker } from "./marker";
 import { ThemePreview } from "./themePreview";
 
 interface ThemePickerOptions {
@@ -20,6 +22,7 @@ export class ThemePicker {
 
   readonly toggle = make("button", { type: "button", className: "pickerButton" });
   private readonly list = make("div", { className: "themeList" });
+  private readonly marker = new Marker(this.list);
   private readonly preview: ThemePreview;
   /** Points from the preview to its theme in the list. */
   private readonly arrow = make("div", { className: "arrow" });
@@ -51,9 +54,9 @@ export class ThemePicker {
     }));
     // The button keeps the focus, so that the keys go on working.
     this.popup.onmousedown = (event) => event.preventDefault();
-    toggle.onclick = () => (this.popup.hidden ? this.open() : this.close());
+    toggle.onclick = () => (isOpen(this.popup) ? this.close() : this.open());
     toggle.onkeydown = (event) => {
-      if (this.popup.hidden) return;
+      if (!isOpen(this.popup)) return;
       const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
       if (step) this.move(step);
       else if (event.key === "Enter") this.choose(this.marked);
@@ -72,8 +75,8 @@ export class ThemePicker {
     const { toggle, popup, list, options, chosen } = this;
     toggle.textContent = chosen.name;
     toggle.setAttribute("aria-label", `${options.label}: ${chosen.name}`);
-    toggle.setAttribute("aria-expanded", String(!popup.hidden));
-    toggle.classList.toggle("active", !popup.hidden);
+    toggle.setAttribute("aria-expanded", String(isOpen(popup)));
+    toggle.classList.toggle("active", isOpen(popup));
     options.themes.forEach((theme, i) => {
       list.children[i]!.classList.toggle("chosen", theme === chosen);
       list.children[i]!.setAttribute("aria-selected", String(theme === chosen));
@@ -83,12 +86,11 @@ export class ThemePicker {
   private open(): void {
     ThemePicker.opened?.close();
     ThemePicker.opened = this;
-    this.popup.hidden = false;
+    fold(this.popup, true, { keepInSight: true });
     this.update();
     this.mark(this.chosen);
     this.preview.scrollTop = 0;
     this.toggle.focus({ preventScroll: true });
-    this.popup.scrollIntoView({ block: "nearest" });
     // Only inside the list: the page itself should stay where it is.
     const item = this.item(this.chosen);
     this.list.scrollTop = item.offsetTop - (this.list.clientHeight - item.offsetHeight) / 2;
@@ -96,8 +98,7 @@ export class ThemePicker {
 
   private close(): void {
     ThemePicker.opened = null;
-    this.popup.hidden = true;
-    this.preview.clear();
+    fold(this.popup, false, { done: () => this.preview.clear() });
     this.update();
   }
 
@@ -106,10 +107,9 @@ export class ThemePicker {
   }
 
   /** The preview stays when the pointer leaves the list, so that it can be scrolled. */
-  private mark(theme: Theme): void {
-    this.item(this.marked).classList.remove("marked");
+  private mark(theme: Theme, glide = false): void {
     this.marked = theme;
-    this.item(theme).classList.add("marked");
+    this.marker.move(this.item(theme), glide);
     this.point();
     this.preview.show(colorsFor(theme, this.options.mode()), theme.layout, this.options.settings());
   }
@@ -126,8 +126,7 @@ export class ThemePicker {
   private move(step: number): void {
     const { themes } = this.options;
     const next = themes[(themes.indexOf(this.marked) + step + themes.length) % themes.length]!;
-    this.mark(next);
-    this.item(next).scrollIntoView({ block: "nearest" });
+    this.mark(next, true);
   }
 
   private choose(theme: Theme): void {

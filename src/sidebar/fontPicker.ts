@@ -2,6 +2,8 @@ import type { Translate } from "../core/i18n";
 import { installedFonts, isInstalled } from "./fonts";
 import { fontStack, parseFont, SYSTEM_FONTS, type SystemFont } from "../core/themes";
 import { make } from "./dom";
+import { fold, isOpen } from "./expand";
+import { Marker } from "./marker";
 
 interface FontPickerOptions {
   current(): string;
@@ -20,6 +22,7 @@ export class FontPicker {
   private readonly list = make("div", { className: "fontList" });
   private readonly hint = make("p", { className: "hint" });
   private readonly popup = make("div", { className: "fontPopup", hidden: true }, this.search, this.list, this.hint);
+  private readonly marker = new Marker(this.list);
   private marked: HTMLElement | null = null;
 
   constructor(private readonly t: Translate, private readonly options: FontPickerOptions) {
@@ -27,7 +30,7 @@ export class FontPicker {
     this.element.append(make("div", { className: "field" }, t("font"), toggle), popup);
     search.placeholder = t("searchFonts");
     this.hint.textContent = t("fontHint");
-    toggle.onclick = () => (popup.hidden ? this.open() : this.close());
+    toggle.onclick = () => (isOpen(popup) ? this.close() : this.open());
     search.oninput = () => {
       options.preview(null);
       this.draw();
@@ -66,22 +69,21 @@ export class FontPicker {
   }
 
   private open(): void {
-    this.popup.hidden = false;
     this.toggle.classList.add("active");
     this.search.value = "";
+    // First, because looking for the installed fonts takes longer than the opening.
     this.draw();
+    fold(this.popup, true, { keepInSight: true });
     this.search.focus({ preventScroll: true });
-    this.popup.scrollIntoView({ block: "nearest" });
     // Only inside the list: the page itself should stay where it is.
     const chosen = this.list.querySelector<HTMLElement>(".chosen");
     if (chosen) this.list.scrollTop = chosen.offsetTop - this.list.clientHeight / 2;
   }
 
   private close(): void {
-    this.popup.hidden = true;
+    fold(this.popup, false, { done: () => this.list.replaceChildren() });
     this.toggle.classList.remove("active");
     this.mark(null);
-    this.list.replaceChildren();
   }
 
   private draw(): void {
@@ -107,10 +109,9 @@ export class FontPicker {
     return (event.target as Element).closest<HTMLElement>("[data-font]");
   }
 
-  private mark(item: HTMLElement | null): void {
-    this.marked?.classList.remove("marked");
+  private mark(item: HTMLElement | null, glide = false): void {
     this.marked = item;
-    item?.classList.add("marked");
+    this.marker.move(item, glide);
     this.options.preview(item?.dataset.font ?? null);
   }
 
@@ -119,8 +120,7 @@ export class FontPicker {
     if (items.length === 0) return;
     const from = this.marked ? items.indexOf(this.marked) : step > 0 ? -1 : 0;
     const item = items[(from + step + items.length) % items.length]!;
-    this.mark(item);
-    item.scrollIntoView({ block: "nearest" });
+    this.mark(item, true);
   }
 
   private choose(item: HTMLElement): void {

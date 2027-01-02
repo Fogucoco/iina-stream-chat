@@ -3,7 +3,7 @@ import { randomColor, readableColor } from "../src/core/color";
 import { compileRule, makeHighlighter } from "../src/core/highlights";
 import { formatDuration, formatTime, languageOf, translator } from "../src/core/i18n";
 import { makeIgnoreRules } from "../src/core/ignores";
-import { DEFAULT_SETTINGS, exportSettings, parseSettings, readSettings, RESET_GROUPS, resetSettings, type EventHighlight, type Settings } from "../src/core/settings";
+import { DEFAULT_SETTINGS, exportSettings, motionOf, parseSettings, readSettings, RESET_GROUPS, resetSettings, type EventHighlight, type Settings } from "../src/core/settings";
 import { newTheme } from "../src/core/themes";
 
 const rule = { regex: false, caseSensitive: false };
@@ -104,6 +104,20 @@ describe("settings", () => {
   it("keeps saved values", () => {
     const saved = { ...DEFAULT_SETTINGS, chatFontSize: 20, ignorePhrases: [{ ...rule, pattern: "x", block: true, replacement: "" }] };
     expect(parseSettings(JSON.stringify(saved))).toEqual(saved);
+  });
+});
+
+describe("motion", () => {
+  it("follows the main switch", () => {
+    const all: Settings = { ...DEFAULT_SETTINGS, menuEmotes: "all" };
+    expect(motionOf(all)).toEqual({ interface: true, emotes: true, menu: "all" });
+    expect(motionOf({ ...all, animations: false })).toEqual({ interface: false, emotes: false, menu: "never" });
+    expect(motionOf({ ...all, animateInterface: false })).toEqual({ interface: false, emotes: true, menu: "all" });
+  });
+
+  it("keeps earlier settings and refuses unknown modes", () => {
+    expect(motionOf(parseSettings('{"animateEmotes":false}'))).toEqual({ interface: true, emotes: false, menu: "hover" });
+    expect(parseSettings('{"menuEmotes":"often"}').menuEmotes).toBe("hover");
   });
 });
 
