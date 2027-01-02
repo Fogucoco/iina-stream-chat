@@ -7,7 +7,7 @@ import {
 } from "../core/settings";
 import { glassThemes, themesFor, type Mode, type Theme } from "../core/themes";
 import type { AllStats } from "../core/watchStats";
-import { confirmButton, copyButton, linkButton, make } from "./dom";
+import { confirmButton, copyButton, make } from "./dom";
 import { edgeHelp } from "./edgeHelp";
 import { icon } from "./icons";
 import { ThemePicker } from "./themePicker";
@@ -364,14 +364,12 @@ export class SettingsPanel {
 
   private projectLinks(): HTMLElement {
     const { t } = this;
-    const star = linkButton(t("starOnGitHub"), () => this.openUrl(PROJECT_URL));
-    star.prepend(icon("github"));
-    star.append(icon("star"));
-    const bug = linkButton(t("reportBug"), () => this.openUrl(`${PROJECT_URL}/issues/new/choose`));
-    bug.prepend(icon("bug"));
-    const releases = linkButton(`v${version}`, () => this.openUrl(`${PROJECT_URL}/releases`));
-    releases.title = t("releases");
-    return make("div", { className: "project" }, star, bug, releases);
+    const link = (hint: string, path: string, ...content: (Node | string)[]) =>
+      make("button", { type: "button", title: hint, onclick: () => this.openUrl(PROJECT_URL + path) }, ...content);
+    return make("div", { className: "project" },
+      link(t("starHint"), "", icon("github"), t("star"), icon("star")),
+      link(t("bugHint"), "/issues/new/choose", icon("bug"), t("bug")),
+      link(t("releasesHint"), "/releases", icon("tag"), `v${version}`));
   }
 
   private reset(): HTMLElement {

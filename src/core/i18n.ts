@@ -150,7 +150,7 @@ const en = {
   behavior: "Behavior",
   autoOpen: "Open the chat when a stream starts",
   hotkey: "Show/hide hotkey", hotkeyNone: "Not set", hotkeyPress: "Press keys…", clear: "Clear",
-  starOnGitHub: "Star on GitHub", reportBug: "Report a bug", releases: "What is new in each version",
+  star: "Star", starHint: "Star the plugin on GitHub", bug: "Report a bug", bugHint: "Report a bug on GitHub", releasesHint: "What is new in each version",
   reset: "Reset", resetChosen: "Reset", resetDone: "Done, the selected parts have been reset.",
   resetConfirm: "Click again to reset",
 
@@ -341,7 +341,7 @@ const ru: typeof en = {
   behavior: "Поведение",
   autoOpen: "Открывать чат при запуске стрима",
   hotkey: "Клавиша показа чата", hotkeyNone: "Не задана", hotkeyPress: "Нажми клавиши…", clear: "Сбросить",
-  starOnGitHub: "Звезда на GitHub", reportBug: "Сообщить об ошибке", releases: "Что нового в каждой версии",
+  star: "Звезда", starHint: "Поставить плагину звезду на GitHub", bug: "Ошибка", bugHint: "Сообщить об ошибке на GitHub", releasesHint: "Что нового в каждой версии",
   reset: "Сброс", resetChosen: "Сбросить", resetDone: "Готово, выбранное сброшено.",
   resetConfirm: "Нажми ещё раз для сброса",
 
