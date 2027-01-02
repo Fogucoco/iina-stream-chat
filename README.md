@@ -13,7 +13,7 @@ An [IINA](https://iina.io) plugin that shows live Twitch and Kick chat in the pl
 ## Requirements
 
 - **[IINA](https://iina.io) 1.5.0 or later.** The chat itself needs nothing else.
-- **[Streamlink](https://streamlink.github.io/install.html)**, recommended for playing the streams. Best with [Streamlink to IINA](https://github.com/Fogucoco/streamlink-to-iina-gui), a small app by the same author that opens the stream from your browser in IINA.
+- **[Streamlink to IINA](https://github.com/Fogucoco/streamlink-to-iina-gui)**, recommended for playing the streams: a small app by the same author that opens the stream from your browser in IINA. It uses [`streamlink`](https://streamlink.github.io), a separate command-line program.
 
 The plugin contains no third-party libraries and has no server of its own. It connects directly to Twitch or Kick, to 7TV, BetterTTV and FrankerFaceZ for emotes, to Chatterino for badges, to pajbot.com and Giphy for emoji and GIF pictures, and to [recent-messages](https://recent-messages.robotty.de) for the Twitch message history.
 
@@ -37,16 +37,16 @@ The plugin contains no third-party libraries and has no server of its own. It co
 4. Quit IINA with Command-Q, then open a Twitch or Kick channel in your browser and start it with [Streamlink to IINA](https://github.com/Fogucoco/streamlink-to-iina-gui).
 
    <details>
-   <summary>Or open the link in IINA, without Streamlink</summary>
+   <summary>Or open the link in IINA, without other apps</summary>
 
    Choose **File > Open URL…** in IINA and paste the link to the channel, such as `https://www.twitch.tv/some_channel`.
 
-   Even a short loss of connection can then end the stream. Streamlink survives short losses.
+   Even a short loss of connection can then end the stream. Streamlink to IINA reconnects by itself.
 
    </details>
 
    <details>
-   <summary>Or start it from the terminal, without the app</summary>
+   <summary>Or start it from the terminal, with <code>streamlink</code> alone</summary>
 
    Change only the first line:
 
@@ -113,7 +113,7 @@ Of Kick's own emotes, you can send only those that everybody has.
 ## Piped streams
 
 <details>
-<summary>For Streamlink and other launchers that pipe video into IINA</summary>
+<summary>For <code>streamlink</code> and other launchers that pipe video into IINA</summary>
 
 The plugin finds the channel from the URL that IINA plays. A piped stream has no URL, so pass it as an extra `iina-cli` argument:
 
@@ -121,7 +121,7 @@ The plugin finds the channel from the URL that IINA plays. A piped stream has no
 --mpv-script-opts=iina-stream-chat-url=https://www.twitch.tv/some_channel
 ```
 
-A full example for Streamlink. Change only the first line:
+A full example for `streamlink`. Change only the first line:
 
 ```sh
 url="https://www.twitch.tv/some_channel"
