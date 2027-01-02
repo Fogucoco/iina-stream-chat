@@ -1,3 +1,4 @@
+import { version } from "../../Info.json";
 import { compileRule } from "../core/highlights";
 import type { TextKey, Translate } from "../core/i18n";
 import {
@@ -8,6 +9,7 @@ import { glassThemes, themesFor, type Mode, type Theme } from "../core/themes";
 import type { AllStats } from "../core/watchStats";
 import { confirmButton, copyButton, linkButton, make } from "./dom";
 import { edgeHelp } from "./edgeHelp";
+import { icon } from "./icons";
 import { ThemePicker } from "./themePicker";
 
 const PROJECT_URL = "https://github.com/Fogucoco/iina-stream-chat";
@@ -116,7 +118,7 @@ export class SettingsPanel {
       section("stats", this.wide("openStats", () => this.statsPage.open())),
       section("transfer", this.export(), this.import()),
       section("reset", this.reset()),
-      make("p", { className: "project" }, linkButton(t("viewOnGitHub"), () => this.openUrl(PROJECT_URL))),
+      this.projectLinks(),
     );
   }
 
@@ -358,6 +360,18 @@ export class SettingsPanel {
       icon.setAttribute("aria-expanded", String(!hint.hidden));
     };
     return make("div", {}, make("div", { className: "field" }, row, icon), hint);
+  }
+
+  private projectLinks(): HTMLElement {
+    const { t } = this;
+    const star = linkButton(t("starOnGitHub"), () => this.openUrl(PROJECT_URL));
+    star.prepend(icon("github"));
+    star.append(icon("star"));
+    const bug = linkButton(t("reportBug"), () => this.openUrl(`${PROJECT_URL}/issues/new/choose`));
+    bug.prepend(icon("bug"));
+    const releases = linkButton(`v${version}`, () => this.openUrl(`${PROJECT_URL}/releases`));
+    releases.title = t("releases");
+    return make("div", { className: "project" }, star, bug, releases);
   }
 
   private reset(): HTMLElement {
