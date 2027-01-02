@@ -269,7 +269,7 @@ class App {
   private connectControls(): void {
     byId("open").onclick = () => this.channel && post("openUrl", { url: channelUrl(this.channel) });
     byId("gear").onclick = () => this.showSettings(Boolean(byId("settings").hidden));
-    byId("jump").onclick = () => this.view.toBottom();
+    byId("jump").onclick = () => this.view.glideToBottom();
     byId("change").onclick = () => {
       this.choosing = !this.choosing;
       this.update();

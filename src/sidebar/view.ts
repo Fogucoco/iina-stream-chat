@@ -1,5 +1,6 @@
 import type { Message } from "../core/messages";
 import { glide, GLIDE_HEIGHTS } from "./glide";
+import { highlight } from "./highlight";
 
 const OVERSCAN_PX = 600;
 const BOTTOM_SLACK_PX = 4;
@@ -7,7 +8,12 @@ const ESTIMATED_HEIGHT = 26;
 const IDLE_MS = 150;
 /** Where a message that the user jumps to appears, as a part of the height. */
 const JUMP_POSITION = 1 / 3;
-const JUMP_FLASH_MS = 1500;
+
+/** A message and its distance from the top edge. */
+interface Anchor {
+  key: number;
+  offset: number;
+}
 
 interface Row {
   element: HTMLElement;
@@ -29,7 +35,7 @@ export class ChatView {
   private items: Message[] = [];
   private following = true;
   /** First visible message and its distance from the top edge, while not following. */
-  private anchor: { key: number; offset: number } | null = null;
+  private anchor: Anchor | null = null;
   /** Error in the position of the first item, corrected when scrolling stops. */
   private base = 0;
   private correctBase = false;
@@ -105,33 +111,56 @@ export class ChatView {
   }
 
   private flash(message: Message): void {
-    this.rows.get(message.key)?.element.animate({
-      boxShadow: ["inset 0 0 0 100vh color-mix(in srgb, var(--accent) 40%, transparent)", "inset 0 0 0 100vh transparent"],
-    }, { duration: JUMP_FLASH_MS, easing: "ease-in" });
+    const row = this.rows.get(message.key);
+    if (row) highlight(row.element);
+  }
+
+  private glideTo(message: Message): void {
+    // The first messages cannot be lower than the beginning of the chat allows.
+    const wanted = () => Math.min(this.scroller.clientHeight * JUMP_POSITION, this.heightAbove(message.key));
+    this.glide(this.place(message) - wanted(), (left) => ({ key: message.key, offset: wanted() + left }), () => this.flash(message));
+  }
+
+  /** Scrolls down to the newest message and follows from there. A second call gets there at once. */
+  glideToBottom(): void {
+    if (this.following || this.gliding) return this.toBottom();
+    this.setAnchor();
+    // The newest message that is already drawn: new ones arrive on the way, and their heights are not known at first.
+    const last = () => this.items.at(-1);
+    const offset = (message: Message) => this.scroller.clientHeight - this.height(message);
+    const message = last();
+    if (!message) return this.toBottom();
+    this.glide(this.place(message) - offset(message), (left) => {
+      const newest = last() ?? message;
+      return { key: newest.key, offset: offset(newest) + left };
+    }, () => this.toBottom());
+  }
+
+  /** The distance of a message from the top edge, in part estimated. */
+  private place(message: Message): number {
+    return this.anchor ? this.anchor.offset + this.heightAbove(message.key) - this.heightAbove(this.anchor.key) : 0;
   }
 
   /**
-   * Scrolls by moving the anchor: in the first half the message that was at the top, in the second half the wanted one.
-   * So it arrives exactly, although the heights of rows that were never drawn are only estimates.
+   * Scrolls by moving the anchor: in the first half the message that was at the top, in the second half the one that
+   * `arrive` gives for the rest of the way. So it arrives exactly, although rows that were never drawn have only
+   * estimated heights.
    */
-  private glideTo(message: Message): void {
+  private glide(way: number, arrive: (left: number) => Anchor, done: () => void): void {
     const from = this.anchor;
     if (!from) return;
-    const viewport = this.scroller.clientHeight;
-    // The first messages cannot be lower than the beginning of the chat allows.
-    const wanted = () => Math.min(viewport * JUMP_POSITION, this.heightAbove(message.key));
-    const way = from.offset + this.heightAbove(message.key) - this.heightAbove(from.key) - wanted();
-    const longest = viewport * GLIDE_HEIGHTS;
+    const longest = this.scroller.clientHeight * GLIDE_HEIGHTS;
     // A longer way skips its middle, at full speed.
     const distance = Math.max(-longest, Math.min(longest, way));
     this.gliding = glide(Math.abs(distance) / longest, (part) => {
-      this.anchor = part < 0.5 ? { key: from.key, offset: from.offset - distance * part }
-        : { key: message.key, offset: wanted() + distance * (1 - part) };
+      // In a fast chat, the first one can have left at the message limit.
+      const starting = part < 0.5 && this.items.some(({ key }) => key === from.key);
+      this.anchor = starting ? { key: from.key, offset: from.offset - distance * part } : arrive(distance * (1 - part));
       this.correctBase = true;
       this.render();
     }, () => {
       this.stopGlide();
-      this.flash(message);
+      done();
     });
   }
 
