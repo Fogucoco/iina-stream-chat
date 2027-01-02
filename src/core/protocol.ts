@@ -27,8 +27,7 @@ export interface ToMain {
   /** The channel whose chat is open, or an empty string. */
   channel: { id: string };
   settings: { json: string };
-  /** What has changed; the rest stays, as another window may have saved it. */
-  updates: Partial<UpdateState>;
+  updates: UpdateState;
   askStats: Record<string, never>;
   /** The platform has accepted a message of the user. */
   sent: { channel: string };

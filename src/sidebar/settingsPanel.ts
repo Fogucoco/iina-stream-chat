@@ -127,7 +127,7 @@ export class SettingsPanel {
         this.checkbox("autoOpen", "autoOpen"),
         make("div", { className: "streamlinkOption" },
           this.explained(t("recommendStreamlinkHint"), this.checkbox("recommendStreamlink", "recommendStreamlink"))),
-        this.explained(t("tellUpdatesHint"), this.checkbox("tellUpdates", "tellUpdates")),
+        make("div", { className: "updateOption" }, this.explained(t("tellUpdatesHint"), this.checkbox("tellUpdates", "tellUpdates"))),
         this.hotkey(),
         edgeHelp(t),
       ),

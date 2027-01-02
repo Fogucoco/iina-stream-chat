@@ -77,13 +77,13 @@ describe("main script", () => {
     expect(sidebar.postMessage).toHaveBeenLastCalledWith("macosTheme", pack({ dark: true }));
   });
 
-  it("keeps what another window has saved about updates", async () => {
+  it("remembers the last check for updates", async () => {
     const { events, pageListeners, setPreference, window } = await load();
     window.loaded = true;
     events["iina.window-loaded"]!();
-    pageListeners.updates!({ hidden: 4 });
-    pageListeners.updates!({ checkedAt: 9, latest: 4, version: "2.0.0" });
-    expect(setPreference).toHaveBeenLastCalledWith("updates", JSON.stringify({ checkedAt: 9, latest: 4, version: "2.0.0", hidden: 4 }));
+    const state = { checkedAt: 9, latest: 4, version: "2.0.0" };
+    pageListeners.updates!(state);
+    expect(setPreference).toHaveBeenLastCalledWith("updates", JSON.stringify(state));
   });
 
   it("keeps the logins in the Keychain only", async () => {

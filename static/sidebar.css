@@ -387,7 +387,7 @@ button.active { border-color: var(--accent); }
 .color .hex { width: 78px; font-family: ui-monospace, monospace; }
 .color input[type="color"] { width: 32px; height: 24px; padding: 1px; }
 /* For the highlight behind them. */
-[data-color], .streamlinkOption { border-radius: 4px; }
+[data-color], .streamlinkOption, .updateOption { border-radius: 4px; }
 /* Half a line at the bottom shows that there is more to scroll to. */
 #settings .exported { height: calc(9.5 * 16px + 5px); margin-bottom: 6px; color: var(--muted); font: 11px/16px ui-monospace, monospace; }
 

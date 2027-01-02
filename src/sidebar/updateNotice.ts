@@ -1,7 +1,7 @@
 import type { Translate } from "../core/i18n";
 import { isCheckDue, newVersion, readLatest, UPDATE_URL, type UpdateState } from "../core/updates";
 import { linkButton, make } from "./dom";
-import { fade, fold, isOpen } from "./expand";
+import { fade, isOpen } from "./expand";
 import { stepList } from "./edgeHelp";
 import { fetchJson } from "./http";
 
@@ -9,9 +9,10 @@ const RETRY_AFTER_MS = 60 * 60 * 1000;
 
 interface UpdateOptions {
   enabled(): boolean;
-  /** Remembers what has changed. */
-  save(change: Partial<UpdateState>): void;
+  save(state: UpdateState): void;
   openReleases(): void;
+  /** Leads to the option that turns the notice off. */
+  showOption(): void;
   /** Shows or hides the notice without moving what the user is reading. */
   show(notice: HTMLElement, show: boolean): void;
 }
@@ -35,7 +36,7 @@ export class UpdateNotice {
       ])),
       make("div", { className: "updateLinks" },
         linkButton(t("updateNews"), () => options.openReleases()),
-        linkButton(t("updateHide"), () => this.hide())),
+        linkButton(t("updateOff"), () => options.showOption())),
     );
   }
 
@@ -47,7 +48,8 @@ export class UpdateNotice {
     try {
       const latest = readLatest(await fetchJson(UPDATE_URL));
       if (!latest) throw new Error("no version");
-      this.remember({ ...latest, checkedAt: now });
+      this.state = { ...latest, checkedAt: now };
+      this.options.save(this.state);
       this.update();
     } catch {
       this.notBefore = now + RETRY_AFTER_MS;
@@ -63,16 +65,5 @@ export class UpdateNotice {
     this.gear.setAttribute("aria-label", this.gear.title);
     fade(this.dot, version !== null);
     if (isOpen(this.element) !== (version !== null)) this.options.show(this.element, version !== null);
-  }
-
-  private hide(): void {
-    this.remember({ hidden: this.state.latest });
-    fold(this.element, false);
-    this.update();
-  }
-
-  private remember(change: Partial<UpdateState>): void {
-    this.state = { ...this.state, ...change };
-    this.options.save(change);
   }
 }

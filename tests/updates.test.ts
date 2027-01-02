@@ -3,14 +3,13 @@ import info from "../Info.json";
 import { isCheckDue, newVersion, parseUpdateState, readLatest } from "../src/core/updates";
 
 const DAY = 24 * 60 * 60 * 1000;
-const state = { checkedAt: 0, latest: 5, version: "2.0.0", hidden: 0 };
+const state = { checkedAt: 0, latest: 5, version: "2.0.0" };
 
 describe("updates", () => {
-  it("tells only about newer versions that the user has not hidden", () => {
+  it("tells only about newer versions", () => {
     expect(newVersion(state, 4)).toBe("2.0.0");
     expect(newVersion(state, 5)).toBeNull();
-    expect(newVersion({ ...state, hidden: 5 }, 4)).toBeNull();
-    expect(newVersion({ ...state, latest: 6, version: "2.1.0", hidden: 5 }, 4)).toBe("2.1.0");
+    expect(newVersion(state, 6)).toBeNull();
   });
 
   it("checks once a day, also after the clock was set back", () => {
@@ -29,7 +28,7 @@ describe("updates", () => {
   });
 
   it("starts anew if what was saved is broken", () => {
-    const empty = { checkedAt: 0, latest: 0, version: "", hidden: 0 };
+    const empty = { checkedAt: 0, latest: 0, version: "" };
     for (const saved of ["oops", "null", undefined, '{"checkedAt":"x","latest":null,"version":3}']) expect(parseUpdateState(saved)).toEqual(empty);
     expect(parseUpdateState(JSON.stringify(state))).toEqual(state);
   });

@@ -12,8 +12,6 @@ export interface UpdateState {
   /** The newest version: the number that IINA compares, and the name. */
   latest: number;
   version: string;
-  /** The newest version whose notice the user has closed. */
-  hidden: number;
 }
 
 export function parseUpdateState(json: unknown): UpdateState {
@@ -28,7 +26,6 @@ export function parseUpdateState(json: unknown): UpdateState {
     checkedAt: number(saved?.checkedAt),
     latest: number(saved?.latest),
     version: typeof saved?.version === "string" ? saved.version : "",
-    hidden: number(saved?.hidden),
   };
 }
 
@@ -41,6 +38,6 @@ export function readLatest(info: any): Pick<UpdateState, "latest" | "version"> |
   return { latest: info.ghVersion, version: info.version };
 }
 
-/** The name of a newer version that the user should hear about, or null. */
-export const newVersion = ({ latest, version, hidden }: UpdateState, current: number = ghVersion): string | null =>
-  latest > current && latest > hidden ? version : null;
+/** The name of a newer version, or null. */
+export const newVersion = ({ latest, version }: UpdateState, current: number = ghVersion): string | null =>
+  latest > current ? version : null;

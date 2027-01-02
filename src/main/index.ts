@@ -3,7 +3,6 @@ import { channelFromPlayback, type Platform } from "../core/channel";
 import { languageOf, translator } from "../core/i18n";
 import { channelId, type KickRequest, type ToMain, type ToPage } from "../core/protocol";
 import { parseSettings } from "../core/settings";
-import { parseUpdateState } from "../core/updates";
 import { addAmount, dayKey, mergeStats, parseStats, removeChannels, type WatchStats } from "../core/watchStats";
 import { WatchTime } from "./watchTime";
 
@@ -191,8 +190,8 @@ function setUpSidebar(): void {
     if (metrics.includes("sent")) writeSent(removeChannels(readSent(), channels));
     sendStats();
   });
-  listen("updates", (change) => {
-    preferences.set("updates", JSON.stringify({ ...parseUpdateState(preferences.get("updates")), ...change }));
+  listen("updates", (state) => {
+    preferences.set("updates", JSON.stringify(state));
     preferences.sync();
   });
   listen("settings", ({ json }) => {

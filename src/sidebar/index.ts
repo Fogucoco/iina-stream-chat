@@ -142,8 +142,9 @@ class App {
     // Takes the title of the button, so it must have one already.
     this.updates = new UpdateNotice(t, byId("gear"), parseUpdateState(updates), {
       enabled: () => this.settings.tellUpdates,
-      save: (change) => post("updates", change),
+      save: (state) => post("updates", state),
       openReleases: () => openUrl(`${PROJECT_URL}/releases`),
+      showOption: () => glideAndPointTo(byId("settings"), document.querySelector<HTMLElement>(".updateOption")!),
       show: (notice, show) => this.showAdvice(notice, show),
     });
     this.panel = new SettingsPanel(byId("settings"), t, openUrl, settings, (next) => this.changeSettings(next), Object.values(this.accountPanels).map(({ element }) => element),
