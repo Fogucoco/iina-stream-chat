@@ -245,10 +245,6 @@ button:hover { border-color: var(--muted); }
 #settings { flex: 1; min-height: 0; overflow: hidden auto; padding: 4px 12px 16px; }
 #settings h2 { margin: 16px 0 6px; font-size: 14px; }
 #settings h3 { margin: 12px 0 4px; font-size: 13px; }
-/* The line shows that the lists belong to the heading above. */
-.ownHighlights { margin-left: 6px; padding-left: 12px; border-left: 2px solid var(--border); }
-.ownHighlights h4 { margin: 0; font-weight: normal; }
-.ownHighlights .add { padding: 2px 8px; }
 .check, .field { display: flex; align-items: center; gap: 8px; min-height: 28px; }
 .check input { margin: 0; }
 .field { justify-content: space-between; }
@@ -272,6 +268,10 @@ button:hover { border-color: var(--muted); }
 .item .remove { order: 1; margin-left: auto; }
 .item .error { order: 2; flex-basis: 100%; }
 .flags { display: flex; flex-wrap: wrap; gap: 0 12px; flex-basis: 100%; }
+/* The line shows that the lists belong to the heading above. */
+.ownHighlights { margin-left: 6px; padding-left: 12px; border-left: 2px solid var(--border); }
+.ownHighlights h4 { margin: 0; font-weight: normal; }
+.ownHighlights .add { padding: 2px 8px; }
 .wide { width: 100%; margin: 6px 0; }
 .danger { width: 100%; margin-top: 20px; }
 .about { flex: none; width: 18px; height: 18px; padding: 0; border-color: var(--muted); border-radius: 50%; background: none; color: var(--muted); font: italic 600 11px/1 ui-serif, serif; }
