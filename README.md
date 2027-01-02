@@ -4,6 +4,10 @@ An [IINA](https://iina.io) plugin that shows live Twitch and Kick chat in the pl
 
 ![Twitch chat with emotes and badges in the sidebar beside the video](docs/chat.png)
 
+| Chat with emotes | Settings and themes | Your own theme |
+| --- | --- | --- |
+| ![Writing a message with emotes from the suggestions and from the emote menu](docs/chat.gif) | ![Choosing a theme with a preview and adding a word to highlight](docs/settings.gif) | ![Changing the colors of a theme in the editor](docs/theme-editor.gif) |
+
 <sub>The chat is drawn by the plugin with sample messages. The window and the game are an illustration.</sub>
 
 ## Requirements
