@@ -101,6 +101,7 @@ Of Kick's own emotes, you can send only those that everybody has.
 | Tab, `:` or `@` | Complete emotes and names |
 | Right-click a name | Mention that person |
 | Hover over a message | Show the reply button |
+| Click the line above a reply | Go to the original message |
 
 ## Piped streams
 

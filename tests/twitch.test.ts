@@ -68,14 +68,14 @@ describe("chat messages", () => {
 
   it("puts the answered message above a reply and removes the leading mention", () => {
     const [message] = run("reply-single");
-    expect(message!.reply).toMatchObject({ name: "nerixyz", text: "a Kappa BTTVEmote 😂 b" });
+    expect(message!.reply).toMatchObject({ id: "d95d04a6-5c6a-476a-8dbd-7c6d3b3c277f", name: "nerixyz", text: "a Kappa BTTVEmote 😂 b" });
     expect(wordTypes(message!)).toEqual(["text", "emote", "text", "emoji", "text"]);
   });
 
   it("falls back to the reply tags when the answered message is unknown", () => {
     const { store, say } = setUp();
     say(all["reply-single"]!.line);
-    expect(store.messages[0]!.reply).toMatchObject({ name: "nerixyz", text: "a Kappa BTTVEmote 😂 b" });
+    expect(store.messages[0]!.reply).toMatchObject({ id: "d95d04a6-5c6a-476a-8dbd-7c6d3b3c277f", name: "nerixyz", text: "a Kappa BTTVEmote 😂 b" });
   });
 
   it("enlarges only the last emote of a gigantified message", () => {
