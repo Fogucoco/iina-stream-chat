@@ -1,3 +1,4 @@
+import { version } from "../../Info.json";
 import { compileRule } from "../core/highlights";
 import type { TextKey, Translate } from "../core/i18n";
 import {
@@ -8,7 +9,10 @@ import { glassThemes, themesFor, type Mode, type Theme } from "../core/themes";
 import type { AllStats } from "../core/watchStats";
 import { confirmButton, copyButton, make } from "./dom";
 import { edgeHelp } from "./edgeHelp";
+import { icon } from "./icons";
 import { ThemePicker } from "./themePicker";
+
+const PROJECT_URL = "https://github.com/Fogucoco/iina-stream-chat";
 
 type Change = (settings: Settings) => void;
 
@@ -50,6 +54,7 @@ export class SettingsPanel {
   constructor(
     private readonly root: HTMLElement,
     private readonly t: Translate,
+    private readonly openUrl: (url: string) => void,
     private settings: Settings,
     private readonly onChange: Change,
     /** Shown first; they draw themselves. */
@@ -113,6 +118,7 @@ export class SettingsPanel {
       section("stats", this.wide("openStats", () => this.statsPage.open())),
       section("transfer", this.export(), this.import()),
       section("reset", this.reset()),
+      this.projectLinks(),
     );
   }
 
@@ -356,6 +362,16 @@ export class SettingsPanel {
     return make("div", {}, make("div", { className: "field" }, row, icon), hint);
   }
 
+  private projectLinks(): HTMLElement {
+    const { t } = this;
+    const link = (hint: string, path: string, ...content: (Node | string)[]) =>
+      make("button", { type: "button", title: hint, onclick: () => this.openUrl(PROJECT_URL + path) }, ...content);
+    return make("div", { className: "project" },
+      link(t("starHint"), "", icon("github"), t("star"), icon("star")),
+      link(t("bugHint"), "/issues/new/choose", icon("bug"), t("bug")),
+      link(t("releasesHint"), "/releases", icon("tag"), `v${version}`));
+  }
+
   private reset(): HTMLElement {
     const { t } = this;
     const chosen = new Set<ResetGroup | "stats">();
@@ -366,7 +382,7 @@ export class SettingsPanel {
         this.onChange(settings);
         this.render(settings);
         const done = make("p", { className: "hint", textContent: t("resetDone") });
-        this.root.append(done);
+        this.root.querySelector(".reset")!.after(done);
         done.scrollIntoView({ block: "nearest" });
       });
       reset.disabled = chosen.size === 0;

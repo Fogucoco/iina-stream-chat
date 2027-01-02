@@ -123,7 +123,7 @@ class App {
       (message) => buildRow(message, { settings: this.settings, colors: this.colors, t, ...this.rowContext() }),
       (following) => (byId("jump").hidden = following),
     );
-    this.panel = new SettingsPanel(byId("settings"), t, settings, (next) => this.changeSettings(next), Object.values(this.accountPanels).map(({ element }) => element),
+    this.panel = new SettingsPanel(byId("settings"), t, openUrl, settings, (next) => this.changeSettings(next), Object.values(this.accountPanels).map(({ element }) => element),
       () => this.themePanel.open(), {
         open: () => {
           this.statsPanel.open();
