@@ -57,23 +57,26 @@ export function pointTo(element: HTMLElement): void {
   highlight(element);
 }
 
-/** The same, but scrolls there smoothly. The user's own scrolling stops it. */
+let gliding = new AbortController();
+
+/** The same, but scrolls there smoothly, if it is not in sight yet. The user's own scrolling and the next call stop it. */
 export function glideAndPointTo(scroller: HTMLElement, element: HTMLElement): void {
+  gliding.abort();
+  const [area, place] = [scroller.getBoundingClientRect(), element.getBoundingClientRect()];
+  if (place.top >= area.top && place.bottom <= area.bottom) return highlight(element);
+
   const from = scroller.scrollTop;
   element.scrollIntoView({ block: "center" });
   const way = scroller.scrollTop - from;
   scroller.scrollTop = from;
-  const users = new AbortController();
-  const stop = glide(Math.abs(way) / (scroller.clientHeight * GLIDE_HEIGHTS), (part) => (scroller.scrollTop = from + way * part), () => {
-    users.abort();
-    highlight(element);
-  });
-  for (const type of ["wheel", "pointerdown"]) {
-    scroller.addEventListener(type, () => {
-      users.abort();
-      stop();
-    }, { passive: true, signal: users.signal });
-  }
+  gliding = new AbortController();
+  const { signal } = gliding;
+  for (const type of ["wheel", "pointerdown"]) scroller.addEventListener(type, () => gliding.abort(), { passive: true, signal });
+  signal.addEventListener("abort", glide(Math.abs(way) / (scroller.clientHeight * GLIDE_HEIGHTS),
+    (part) => (scroller.scrollTop = from + way * part), () => {
+      gliding.abort();
+      highlight(element);
+    }));
 }
 
 /** The top of a page inside the settings: a way back and a title. */
