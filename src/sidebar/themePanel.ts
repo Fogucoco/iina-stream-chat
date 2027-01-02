@@ -5,7 +5,7 @@ import {
   MODES, newTheme, parseColor, READABLE_CONTRAST, readTheme, resolveColors, STOP_LIMITS, suggestGradient, surfaceOf, TRANSPARENCY_LIMITS, withColor, withGlass, withGradient,
   type ColorKey, type Gradient, type Mode, type Theme, type ThemeColors, type ThemeLayout,
 } from "../core/themes";
-import { confirmButton, copyButton, glideAndPointTo, make, pageBar } from "./dom";
+import { confirmButton, copyButton, glideAndPointTo, make, pageBar, stopGliding } from "./dom";
 import { fold, openDetails } from "./expand";
 import { FontPicker } from "./fontPicker";
 import { turnPage } from "./page";
@@ -106,6 +106,7 @@ export class ThemePanel {
   }
 
   private show(backTo: string, goBack: () => void, title: string, ...content: HTMLElement[]): void {
+    stopGliding();
     this.title.textContent = title;
     this.root.classList.add("page", "themes");
     this.root.replaceChildren(pageBar(backTo, goBack, this.title), ...content);
@@ -114,6 +115,7 @@ export class ThemePanel {
 
   /** Leaves the settings, or goes back to their first page. */
   leave(): void {
+    stopGliding();
     this.save();
     this.preview.clear();
     this.root.classList.remove("page", "themes");
@@ -484,6 +486,11 @@ export class ThemePanel {
     const row = () => this.controls.querySelector<HTMLElement>(`[data-color="${this.pointed}"]`);
     const details = row()?.closest("details");
     // While it opens, the user can click another part.
-    if (details) openDetails(details, () => glideAndPointTo(this.controls, row()!));
+    if (!details) return;
+    openDetails(details, () => {
+      const target = row();
+      // The user can have left the editor by now.
+      if (target && details.isConnected) glideAndPointTo(this.controls, target);
+    });
   }
 }
