@@ -9,7 +9,7 @@ import { METRICS } from "../core/watchStats";
 import { TwitchAccount, type AccountOptions } from "./account";
 import { KickPanel, TwitchPanel } from "./accountPanel";
 import { Composer } from "./composer";
-import { linkButton, make, pointTo } from "./dom";
+import { glideAndPointTo, linkButton, make, pointTo } from "./dom";
 import { edgeHelp } from "./edgeHelp";
 import { EmoteMenu } from "./emoteMenu";
 import { InfoLine } from "./infoLine";
@@ -169,8 +169,12 @@ class App {
     const [before = "", after = ""] = this.t(text, "\n").split("\n");
     const link = linkButton("Streamlink to IINA", () => post("openUrl", { url: STREAMLINK_TO_IINA_URL }));
     const option = linkButton(this.t(off), () => {
-      if (byId("settings").hidden) this.showSettings(true);
-      pointTo(document.querySelector<HTMLElement>("#settings .streamlinkOption")!, SETTING_FLASH_MS);
+      const settings = byId("settings");
+      const cameFromChat = settings.hidden === true;
+      if (cameFromChat) this.showSettings(true);
+      const target = settings.querySelector<HTMLElement>(".streamlinkOption")!;
+      if (cameFromChat) pointTo(target, SETTING_FLASH_MS);
+      else glideAndPointTo(settings, target, SETTING_FLASH_MS);
     });
     return [make("p", {}, before, link, after), make("small", {}, option)];
   }

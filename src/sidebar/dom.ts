@@ -1,3 +1,5 @@
+import { glide, GLIDE_HEIGHTS } from "./glide";
+
 export function make<K extends keyof HTMLElementTagNameMap>(
   tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]
 ): HTMLElementTagNameMap[K] {
@@ -51,8 +53,31 @@ export function copyButton(field: HTMLTextAreaElement | HTMLInputElement, label:
 /** Scrolls to a part of the page and marks it for a moment. */
 export function pointTo(element: HTMLElement, milliseconds: number): void {
   element.scrollIntoView({ block: "center" });
+  mark(element, milliseconds);
+}
+
+function mark(element: HTMLElement, milliseconds: number): void {
   element.classList.add("flash");
   setTimeout(() => element.classList.remove("flash"), milliseconds);
+}
+
+/** The same, but scrolls there smoothly. The user's own scrolling stops it. */
+export function glideAndPointTo(scroller: HTMLElement, element: HTMLElement, milliseconds: number): void {
+  const from = scroller.scrollTop;
+  element.scrollIntoView({ block: "center" });
+  const way = scroller.scrollTop - from;
+  scroller.scrollTop = from;
+  const users = new AbortController();
+  const stop = glide(Math.abs(way) / (scroller.clientHeight * GLIDE_HEIGHTS), (part) => (scroller.scrollTop = from + way * part), () => {
+    users.abort();
+    mark(element, milliseconds);
+  });
+  for (const type of ["wheel", "pointerdown"]) {
+    scroller.addEventListener(type, () => {
+      users.abort();
+      stop();
+    }, { passive: true, signal: users.signal });
+  }
 }
 
 /** The top of a page inside the settings: a way back and a title. */
